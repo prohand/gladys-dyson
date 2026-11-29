@@ -646,8 +646,15 @@ const withDefault = (field, value) =>
 
 // --- what the forms show, read from the state ---------------------------------
 
-/** The entry of the speed list the device is at: "auto", or its manual speed. */
+/**
+ * The entry of the speed list the device is at: "auto", or its manual speed.
+ * None while off: choosing auto or a speed turns the device on, so the one it
+ * would restart at must not be pre-selected, or choosing it would send nothing.
+ */
 function speedChoice(model, state) {
+  if (isOff(model, state)) {
+    return null;
+  }
   if (isAuto(model, state)) {
     return 'auto';
   }
@@ -837,7 +844,8 @@ function controlButtons(model, state, device, left) {
       WIDGET_ACTIONS.AUTO,
       { en: 'Auto mode', fr: 'Mode auto', de: 'Automatikmodus', es: 'Modo automático' },
       'zap',
-      isAuto(model, state),
+      // Filled only while running in auto: off, a tap turns it on in auto.
+      !isOff(model, state) && isAuto(model, state),
     );
   }
   return [
@@ -1028,7 +1036,10 @@ const speedStep = (step) => (state) => {
 /** Action key -> the feature it changes, and its value from the params or the state. */
 const ACTION_COMMANDS = {
   [WIDGET_ACTIONS.POWER]: (params) => [FEATURES.POWER, () => flag(params)],
-  [WIDGET_ACTIONS.AUTO]: (params) => [FEATURES.AUTO, () => flag(params)],
+  // Auto turns the device on, like choosing auto or a speed in the form (the
+  // "auto" entry of the mode list); leaving auto keeps it running.
+  [WIDGET_ACTIONS.AUTO]: (params) =>
+    flag(params) === 1 ? [FEATURES.FAN_MODE, () => FAN_MODES.AUTO] : [FEATURES.AUTO, () => 0],
   [WIDGET_ACTIONS.SPEED_DOWN]: () => [FEATURES.SPEED, speedStep(-1)],
   [WIDGET_ACTIONS.SPEED_UP]: () => [FEATURES.SPEED, speedStep(1)],
   [WIDGET_ACTIONS.OSCILLATION]: (params) => [FEATURES.OSCILLATION, () => flag(params)],

@@ -18,6 +18,7 @@ import {
   widgetImage,
 } from '../src/capabilities/widget.js';
 import { describeModel } from '../src/dyson/models.js';
+import { commandFor } from '../src/devices/fan.js';
 import { createFakeTimers } from './helpers/fakeMqtt.js';
 
 const ID = 'ext:dyson:fan:S1';
@@ -290,6 +291,7 @@ test('the control buttons change the device, from the state at the tap', async (
 
   assert.equal(await tap('power', 0), undefined, 'no toast: the refetched widget shows it');
   await tap('auto', 1);
+  await tap('auto', 0);
   await tap('speed_up');
   await tap('speed_down');
   await tap('oscillation', 1);
@@ -297,7 +299,8 @@ test('the control buttons change the device, from the state at the tap', async (
   await tap('airflow', 1);
   assert.deepEqual(commands, [
     ['power', 0],
-    ['auto', 1],
+    ['fan-mode', 4],
+    ['auto', 0],
     ['speed', 5],
     ['speed', 3],
     ['oscillation', 1],
@@ -310,6 +313,43 @@ test('the control buttons change the device, from the state at the tap', async (
     params: { device: 'other', value: 1 },
   });
   assert.match(unreachable.fr, /injoignable/);
+});
+
+test('off, Auto and the speeds of the form turn the device on, like the mode list', async () => {
+  const off = { fpwr: 'OFF', auto: 'ON', fnsp: 'AUTO', oson: 'OFF', fdir: 'ON', nmod: 'OFF' };
+  const tp04 = controlsOf({ ...PURE_INFO, model: describeModel('438'), productState: off });
+
+  const auto = buttonOf(tp04, 'auto');
+  assert.deepEqual([auto.style, auto.action.params.value], ['secondary', 1], 'not running: empty');
+  assert.equal(fieldsOf(buttonOf(tp04, 'ventilation')).speed.default, undefined);
+
+  const sent = async (model, state) => {
+    let data;
+    await handleWidgetAction(
+      {
+        async command(_device, key, valueOf) {
+          data = commandFor(model, key, valueOf(state), state);
+          return true;
+        },
+      },
+      { actionKey: 'auto', params: { device: ID, value: 1 } },
+    );
+    return data;
+  };
+  assert.deepEqual(await sent(describeModel('438'), off), { fpwr: 'ON', auto: 'ON' });
+  assert.deepEqual(await sent(describeModel('475'), { fmod: 'OFF' }), { fmod: 'AUTO' });
+
+  // The speed list shows none while off: the one it would restart at is sent.
+  assert.deepEqual(ventilationCommand(describeModel('438'), off, { speed: 'auto' }), {
+    fpwr: 'ON',
+    auto: 'ON',
+  });
+  const manualOff = { ...off, auto: 'OFF', fnsp: '0004' };
+  assert.deepEqual(ventilationCommand(describeModel('438'), manualOff, { speed: '4' }), {
+    fpwr: 'ON',
+    auto: 'OFF',
+    fnsp: '0004',
+  });
 });
 
 test('a speed step past the ends, or in auto, changes nothing', async () => {

@@ -20,6 +20,12 @@ becomes the notes of the version's GitHub Release.
   sleep timer); night mode. A form only sends what was changed, in one order.
   The widgets already on a dashboard switch by themselves. The "Dyson air
   quality" widget does not change.
+- The "Auto mode" button of the "Dyson controls" widget turns the device on
+  in auto, like choosing auto or a speed in the ventilation form. It is
+  filled only while the device runs in auto, and the speed list of the form
+  shows none while the device is off. The docs no longer say that choosing a
+  speed turns the device on "like the remote": on the Dyson remote, only the
+  power button does.
 
 ## [1.8.4] - 2026-11-17
 

@@ -92,8 +92,8 @@ oscillation angle): give the row a name of your own in the box settings.
 The values are the ones the MyDyson app shows. The VOC and NO2 indexes are
 Dyson's: from 0 (clean air) to 10, as whole numbers like in the app.
 
-Choosing a speed turns the device on and the auto mode off, like the remote
-does. In auto mode, no speed is shown.
+Choosing a speed turns the device on and the auto mode off. In auto mode, no
+speed is shown.
 
 The **mode list** works like the Matter fans: Off, Low (speed 1), Medium
 (speed 5), High (speed 10) and Auto. It follows the speed, so the list and the
@@ -189,8 +189,10 @@ pollutants.
   - **Night mode**, in one click, filled while it is on.
 
 A form opens filled with the device's settings; **Send** only sends what you
-changed, in one order. Choosing a speed or auto turns the device on, like the
-remote; choosing a width starts the oscillation. After a click, the widget
+changed, in one order. Choosing a speed or auto turns the device on, and so
+does **Auto mode** (on the Dyson remote, only the power button does). While
+the device is off, the speed list shows none. Choosing a width starts the
+oscillation. After a click, the widget
 updates as soon as the device answered.
 
 The widget no longer has a **Buttons** setting: every control is in it. A

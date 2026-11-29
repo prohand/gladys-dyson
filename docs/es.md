@@ -97,9 +97,8 @@ Los valores son los que muestra la aplicación MyDyson. Los índices COV y NO2
 son los de Dyson: de 0 (aire limpio) a 10, en números enteros como en la
 aplicación.
 
-Elegir una velocidad enciende el dispositivo y desactiva el modo automático,
-como hace el mando a distancia. En modo automático no se muestra ninguna
-velocidad.
+Elegir una velocidad enciende el dispositivo y desactiva el modo automático. En
+modo automático no se muestra ninguna velocidad.
 
 La **lista de modos** funciona como en los ventiladores Matter: Apagado, Baja
 (velocidad 1), Media (velocidad 5), Alta (velocidad 10) y Auto. Sigue a la
@@ -205,7 +204,9 @@ cuatro contaminantes.
 
 Un formulario se abre con los ajustes del dispositivo; **Enviar** solo envía
 lo que ha cambiado, en una sola orden. Elegir una velocidad o auto enciende
-el dispositivo, como el mando; elegir una amplitud inicia la oscilación. Tras
+el dispositivo, igual que **Modo automático** (en el mando Dyson, solo lo
+enciende el botón de encendido). Con el dispositivo apagado, la lista de
+velocidades aparece vacía. Elegir una amplitud inicia la oscilación. Tras
 un clic, el widget se actualiza en cuanto el dispositivo ha respondido.
 
 El widget ya no tiene el ajuste **Botones**: todos los mandos están en él. Un

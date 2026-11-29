@@ -97,8 +97,8 @@ Les valeurs sont celles de l'application MyDyson. Les indices COV et NO2 sont
 ceux de Dyson : de 0 (air propre) à 10, en nombres entiers comme dans
 l'application.
 
-Choisir une vitesse allume l'appareil et coupe le mode auto, comme sur la
-télécommande. En mode auto, aucune vitesse n'est affichée.
+Choisir une vitesse allume l'appareil et coupe le mode auto. En mode auto,
+aucune vitesse n'est affichée.
 
 La **liste des modes** marche comme pour les ventilateurs Matter : Arrêt,
 Faible (vitesse 1), Moyen (vitesse 5), Fort (vitesse 10) et Auto. Elle suit la
@@ -201,8 +201,9 @@ des quatre polluants.
 
 Un formulaire s'ouvre rempli avec les réglages de l'appareil ; **Envoyer**
 n'envoie que ce que vous avez changé, en un seul ordre. Choisir une vitesse
-ou auto allume l'appareil, comme la télécommande ; choisir une largeur lance
-l'oscillation. Après un clic, le widget se met à jour dès que l'appareil a
+ou auto allume l'appareil, tout comme **Mode auto** (sur la télécommande
+Dyson, seul le bouton marche l'allume). Appareil éteint, la liste des vitesses
+est vide. Choisir une largeur lance l'oscillation. Après un clic, le widget se met à jour dès que l'appareil a
 répondu.
 
 Le widget n'a plus de réglage **Boutons** : toutes les commandes y sont. Un

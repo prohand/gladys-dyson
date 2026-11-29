@@ -98,8 +98,7 @@ sind die von Dyson: von 0 (saubere Luft) bis 10, als ganze Zahlen wie in der
 App.
 
 Die Wahl einer Geschwindigkeit schaltet das Gerät ein und den Automatikmodus
-aus, wie mit der Fernbedienung. Im Automatikmodus wird keine Geschwindigkeit
-angezeigt.
+aus. Im Automatikmodus wird keine Geschwindigkeit angezeigt.
 
 Die **Modusliste** funktioniert wie bei den Matter-Ventilatoren: Aus, Niedrig
 (Geschwindigkeit 1), Mittel (Geschwindigkeit 5), Hoch (Geschwindigkeit 10) und
@@ -204,8 +203,10 @@ Schadstoffen berechnet.
 
 Ein Formular öffnet sich mit den Einstellungen des Geräts; **Senden** sendet
 nur, was du geändert hast, in einem Befehl. Eine Geschwindigkeit oder Auto zu
-wählen schaltet das Gerät ein, wie die Fernbedienung; eine Breite zu wählen
-startet die Oszillation. Nach einem Klick aktualisiert sich das Widget,
+wählen schaltet das Gerät ein, ebenso **Automatikmodus** (auf der
+Dyson-Fernbedienung schaltet nur die Ein/Aus-Taste es ein). Ist das Gerät aus,
+zeigt die Geschwindigkeitsliste keinen Wert. Eine Breite zu wählen startet die
+Oszillation. Nach einem Klick aktualisiert sich das Widget,
 sobald das Gerät geantwortet hat.
 
 Das Widget hat keine Einstellung **Schaltflächen** mehr: Alle Befehle sind
