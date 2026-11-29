@@ -176,45 +176,44 @@ Jedes Widget zeigt ein Gerät, das in seinen Einstellungen gewählt wird.
 Dyson liefert keinen einzelnen AQI-Wert: Die allgemeine Stufe wird aus den vier
 Schadstoffen berechnet.
 
-**Dyson-Steuerung**:
+**Dyson-Steuerung**: die ganze Fernbedienung in einem Widget.
 
-- eine Kachel: der Ventilator (aus, auto oder eine Live-Anzeige der
-  Geschwindigkeit). Die Luftwerte sind im Luftqualitäts-Widget;
+- zwei Kacheln: der Ventilator (aus in Grau, Auto oder eine Live-Anzeige der
+  Geschwindigkeit) und der Ausschalt-Timer (**Inaktiv** in Grau oder die
+  verbleibende Zeit, die jede Minute herunterzählt). Die Luftwerte sind im
+  Luftqualitäts-Widget;
 - eine Zeichnung des Geräts (Turm, Hot+Cool, Tischventilator, Luftbefeuchter
   oder Big+Quiet), mit Luftlinien, während der Ventilator läuft. Fotos von
   Dyson dürfen nicht mitgeliefert werden und das Konto liefert keine: Es sind
   Zeichnungen. Die Einstellung **Gerätezeichnung anzeigen** blendet sie aus;
-- der Status: Oszillation (mit ihrem Winkel), Nachtmodus, Luftstrom, Heizung,
-  Verbindung, Ausschalt-Timer. Mit den Oszillations-Schaltflächen entfallen die
-  Zeilen Oszillation und Nachtmodus: Die Schaltflächen zeigen sie;
-- bis zu vier Schaltflächen, gewählt in der Widget-Einstellung
-  **Schaltflächen**:
-  - **Ein/Aus, Auto, Geschwindigkeit - und +** (Standard): ein- / ausschalten,
-    Automatikmodus (oder zurück zu manuell), Geschwindigkeit - und
-    Geschwindigkeit +. Geschwindigkeit - und + erscheinen nur, während das
-    Gerät eingeschaltet und im manuellen Modus ist: ausgeschaltet siehst du nur
-    **Einschalten** und **Automatikmodus**; im Automatikmodus **Ausschalten**
-    und **Manueller Modus**. Bei der niedrigsten Geschwindigkeit (1) ist
-    Geschwindigkeit - ausgeblendet, bei der höchsten (10) Geschwindigkeit +;
-  - **Ein/Aus, Oszillation, Nachtmodus, Luftstrom**: Eine aktive Einstellung
-    ist eine ausgefüllte Schaltfläche, ein Klick schaltet sie um. Bei den
-    Modellen, die nur in eine Richtung blasen, tritt der Automatikmodus an die
-    Stelle des Luftstroms;
-  - **Ein/Aus, Nachtmodus, Ausschalt-Timer**: die Fernbedienung für die
-    Schlafenszeit. **Ausschalt-Timer** öffnet im Widget ein kleines Formular,
-    das die Minuten abfragt (0 bis 540, 0 bricht den Timer ab), vorausgefüllt
-    mit dem laufenden Timer oder 60; die Schaltfläche ist ausgefüllt, solange
-    ein Timer läuft. Sie stellt denselben Timer ein wie die Szenenaktion
-    **Ausschalt-Timer einstellen**.
+- der Status: Temperatur, Luftfeuchtigkeit, Oszillation (mit ihrem Winkel),
+  Luftstrom, Heizung (mit ihrer Solltemperatur) oder Befeuchtung, der
+  Nachtmodus, solange er an ist, und zuletzt die Verbindung;
+- vier Schaltflächen:
+  - **Einschalten** / **Ausschalten**;
+  - **Heizung** bei den Hot+Cool, **Befeuchtung** bei den Humidify+Cool: ein
+    kleines Formular im Widget (Heizung und Solltemperatur; Befeuchtung). Die
+    Schaltfläche ist gefüllt, solange das Gerät heizt oder befeuchtet. Bei
+    den anderen Modellen **Automatikmodus**, mit einem Klick;
+  - **Lüftung**: ein Formular mit der Geschwindigkeit (Auto oder 1 bis 10),
+    der Oszillation (aus oder 45°, 90°, 180°, 350° bei den Türmen; ein / aus
+    bei den anderen Modellen), dem Luftstrom (vorne / hinten, bei den
+    Modellen, die ihn haben) und dem Ausschalt-Timer (aus, 15 min bis 9 h;
+    läuft ein Timer, behält **Läuft** ihn bei);
+  - **Nachtmodus**, mit einem Klick, gefüllt, solange er an ist.
 
-Nach einem Klick aktualisiert sich das Widget, sobald das Gerät geantwortet
-hat. Für mehrere Schaltflächen-Sätze füge das Widget mehrmals hinzu.
+Ein Formular öffnet sich mit den Einstellungen des Geräts; **Senden** sendet
+nur, was du geändert hast, in einem Befehl. Eine Geschwindigkeit oder Auto zu
+wählen schaltet das Gerät ein, wie die Fernbedienung; eine Breite zu wählen
+startet die Oszillation. Nach einem Klick aktualisiert sich das Widget,
+sobald das Gerät geantwortet hat.
 
-Gladys erlaubt vier Schaltflächen pro Widget. Um alles an einem Ort zu steuern
-(Modusliste, Geschwindigkeitsregler, Oszillation, Nachtmodus, Luftstrom),
-füge das Gerät zusätzlich einer Box „Geräte“ deines Dashboards hinzu. Das
-Bedienfeld, das sich bei einer Lampe in dieser Box öffnet, zeichnet Gladys nur
-für Lampen: Eine Integration kann keines für einen Ventilator hinzufügen.
+Das Widget hat keine Einstellung **Schaltflächen** mehr: Alle Befehle sind
+darin. Ein mit einer früheren Version hinzugefügtes Widget zeigt die neue
+Fernbedienung von selbst.
+
+Die Modusliste und den Geschwindigkeitsregler gibt es auch in einer Box
+„Geräte“ deines Dashboards.
 
 ## Einstellungen
 

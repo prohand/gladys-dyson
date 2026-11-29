@@ -172,43 +172,45 @@ Chaque widget affiche un appareil, choisi dans ses réglages.
 Dyson ne donne pas d'indice AQI unique : le niveau global est calculé à partir
 des quatre polluants.
 
-**Commandes Dyson** :
+**Commandes Dyson** : toute la télécommande dans un seul widget.
 
-- une tuile : le ventilateur (éteint, auto, ou une jauge de vitesse en
-  direct). Les relevés de l'air sont dans le widget qualité de l'air ;
+- deux tuiles : le ventilateur (éteint en gris, auto, ou une jauge de vitesse
+  en direct) et la minuterie (**Inactive** en gris, ou le temps restant, qui
+  décompte chaque minute). Les relevés de l'air sont dans le widget qualité
+  de l'air ;
 - un dessin de l'appareil (tour, Hot+Cool, ventilateur de bureau,
   humidificateur ou Big+Quiet), avec des lignes d'air quand le ventilateur
   tourne. Les photos Dyson ne peuvent pas être fournies et le compte n'en
   donne pas : ce sont des dessins. Le réglage **Afficher le dessin de
   l'appareil** le masque ;
-- l'état : oscillation (avec son angle), mode nuit, flux d'air, chauffage,
-  connexion, minuterie. Avec les boutons d'oscillation, les lignes
-  oscillation et mode nuit sont retirées : les boutons les montrent ;
-- jusqu'à quatre boutons, au choix dans le réglage **Boutons** du widget :
-  - **Marche, auto, vitesse - et +** (par défaut) : allumer / éteindre, mode
-    auto (ou retour en manuel), vitesse - et vitesse +. Vitesse - et + ne
-    s'affichent que si l'appareil est allumé et en mode manuel : éteint, on
-    voit seulement **Allumer** et **Mode auto** ; en auto, **Éteindre** et
-    **Mode manuel**. Au plus bas (1), vitesse - disparaît ; au plus haut
-    (10), vitesse + disparaît ;
-  - **Marche, oscillation, mode nuit, flux d'air** : un réglage actif est un
-    bouton plein, un clic l'inverse. Sur les modèles qui soufflent dans un
-    seul sens, le mode auto remplace le flux d'air ;
-  - **Marche, mode nuit, minuterie** : la télécommande du coucher.
-    **Minuterie** ouvre un petit formulaire dans le widget qui demande les
-    minutes (0 à 540, 0 annule la minuterie), prérempli avec la minuterie en
-    cours, ou 60 ; le bouton est plein tant qu'une minuterie tourne. Il règle
-    la même minuterie que l'action de scène **Régler la minuterie**.
+- l'état : température, humidité, oscillation (avec son angle), flux d'air,
+  chauffage (avec sa consigne) ou humidification, le mode nuit quand il est
+  actif, et la connexion en dernier ;
+- quatre boutons :
+  - **Allumer** / **Éteindre** ;
+  - **Chauffage** sur les Hot+Cool, **Humidification** sur les
+    Humidify+Cool : un petit formulaire dans le widget (chauffage et
+    consigne ; humidification). Le bouton est plein quand l'appareil chauffe
+    ou humidifie. Sur les autres modèles, **Mode auto**, en un clic ;
+  - **Ventilation** : un formulaire avec la vitesse (auto, ou 1 à 10),
+    l'oscillation (arrêt, ou 45°, 90°, 180°, 350° sur les tours ; marche /
+    arrêt sur les autres modèles), le flux d'air (avant / arrière, sur les
+    modèles qui l'ont) et la minuterie (arrêt, de 15 min à 9 h ; quand une
+    minuterie tourne, **En cours** la garde) ;
+  - **Mode nuit**, en un clic, plein quand il est actif.
 
-Après un clic, le widget se met à jour dès que l'appareil a répondu. Pour
-avoir plusieurs jeux de boutons, ajoutez le widget plusieurs fois.
+Un formulaire s'ouvre rempli avec les réglages de l'appareil ; **Envoyer**
+n'envoie que ce que vous avez changé, en un seul ordre. Choisir une vitesse
+ou auto allume l'appareil, comme la télécommande ; choisir une largeur lance
+l'oscillation. Après un clic, le widget se met à jour dès que l'appareil a
+répondu.
 
-Gladys limite un widget à quatre boutons. Pour tout piloter au même endroit
-(liste des modes, curseur de vitesse, oscillation, mode nuit, flux d'air),
-ajoutez aussi l'appareil dans une boîte « Appareils » de votre tableau de
-bord. Le panneau de commande qui s'ouvre depuis une lumière dans cette boîte
-est dessiné par Gladys pour les lumières seulement : une intégration ne peut
-pas en ajouter un pour un ventilateur.
+Le widget n'a plus de réglage **Boutons** : toutes les commandes y sont. Un
+widget ajouté avec une version précédente affiche la nouvelle télécommande
+tout seul.
+
+La liste des modes et le curseur de vitesse sont aussi dans une boîte
+« Appareils » de votre tableau de bord.
 
 ## Réglages
 

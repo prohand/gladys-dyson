@@ -16,8 +16,8 @@ import {
 } from '../src/capabilities/scenes.js';
 import { SCENE_TRIGGERS, createTriggerTracker } from '../src/capabilities/triggers.js';
 import {
-  BUTTON_SETS,
   CONTROLS_WIDGET,
+  SLEEP_TIMER_CHOICES,
   SLEEP_TIMER_FIELD,
   WIDGETS,
   WIDGET_ACTIONS,
@@ -331,13 +331,15 @@ test('the controls widget picture: on by default, and its files in the image', a
   assert.match(dockerfile, /^COPY assets \.\/assets$/m, 'widgetImage reads them at run time');
 });
 
-test('the button sets of the controls widget are the ones the code draws', () => {
-  const setting = manifest.widgets
-    .find((widget) => widget.key === CONTROLS_WIDGET)
-    .settings.find((field) => field.key === 'buttons');
+test('the controls widget: one remote, no button set to choose any more', () => {
+  const widget = manifest.widgets.find((entry) => entry.key === CONTROLS_WIDGET);
   assert.deepEqual(
-    setting.options.map((option) => option.value),
-    Object.values(BUTTON_SETS),
+    widget.settings.map((field) => field.key),
+    ['device', 'picture'],
+    'every control is in the widget: the former "buttons" setting is gone',
   );
-  assert.equal(setting.default, BUTTON_SETS.SPEED);
+  assert.ok(
+    SLEEP_TIMER_CHOICES.every((minutes) => minutes > 0 && minutes <= SLEEP_TIMER_MAX_MINUTES),
+    'the sleep timer list stays within what the scene action (and the device) take',
+  );
 });
