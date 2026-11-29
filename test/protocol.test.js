@@ -105,8 +105,10 @@ test('product types: families, revisions, and what is not a fan', () => {
   assert.equal(describeModel('358K').airflow, true);
   assert.equal(describeModel('664').airflow, false);
   assert.equal(describeModel('475').airflow, false);
-  assert.equal(describeModel('438M').airflow, false, 'the PC1 has no jet focus');
-  assert.equal(describeModel('527M').airflow, false, 'nor the HP1');
+  // The PC1 / HP1 keep their family's airflow until a device says otherwise.
+  assert.equal(describeModel('438M').airflow, true);
+  assert.equal(describeModel('527M').airflow, true);
+  assert.equal(describeModel('527M').angles, true);
   // The Big+Quiet tilts instead of oscillating; the Hot+Cool Link focuses.
   assert.equal(describeModel('664B').oscillation, false);
   assert.equal(describeModel('664B').tilt, true);

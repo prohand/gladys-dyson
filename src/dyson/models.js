@@ -15,13 +15,15 @@
 //
 // `airflow`: the front / back airflow switch (`fdir`) of the Pure Cool and
 // Hot+Cool towers and desk fans, and of the humidifiers. The Link models blow
-// one way only, the Big+Quiet tilts instead, and the PC1 / HP1 (438M / 527M)
-// have no jet focus (homebridge-dyson-pure-cool, productTypeInfo.js).
+// one way only and the Big+Quiet tilts instead. The PC1 / HP1 (438M / 527M)
+// keep their family's airflow and angles: homebridge-dyson-pure-cool says they
+// have no jet focus, but removing a feature drops its history and scenes, so
+// it waits for a trace from a device.
 //
 // `angles`: the oscillation range (`osal` / `osau`, `ancp` presets) of the
 // Pure Cool and Hot+Cool towers. Not the desk fan (narrower range, no trace
 // yet), the humidifiers (other presets: 45, 90, breeze), the Big+Quiet (it
-// tilts), the PC1 / HP1 (no trace yet) nor the Link models (on / off only).
+// tilts) nor the Link models (on / off only).
 //
 // `oscillation` false: no left / right oscillation (`oson`), the Big+Quiet.
 // It `tilt`s instead: `oton` / `anct` / `otal` / `otau`, 0°, 25°, 50° or
@@ -31,7 +33,9 @@
 // Link, the airflow setting of a model without `fdir` (libpurecoollink,
 // matterbridge-dyson-robot tested on an HP02).
 //
-// `climateSensors` false: no temperature nor humidity sensor, the PC1 (438M).
+// `climateSensors` false: no temperature nor humidity sensor announced, the
+// PC1 (438M). Like the formaldehyde, the manager adds them once the data
+// carries a reading, and keeps them on a device that already has them.
 //
 // `picture`: the silhouette drawn in the controls widget (assets/devices):
 // tower, hot-cool (the loop narrows to the base), desk, humidifier, big-quiet.
@@ -65,7 +69,14 @@ const MODELS = {
     angles: true,
     picture: 'tower',
   },
-  '438M': { name: 'Purifier Cool PC1', protocol: 'pure', climateSensors: false, picture: 'tower' },
+  '438M': {
+    name: 'Purifier Cool PC1',
+    protocol: 'pure',
+    airflow: true,
+    angles: true,
+    climateSensors: false,
+    picture: 'tower',
+  },
   520: { name: 'Pure Cool Desk', protocol: 'pure', airflow: true, picture: 'desk' },
   527: {
     name: 'Pure Hot+Cool',
@@ -91,7 +102,14 @@ const MODELS = {
     angles: true,
     picture: 'hot-cool',
   },
-  '527M': { name: 'Purifier Hot+Cool HP1', protocol: 'pure', heater: true, picture: 'hot-cool' },
+  '527M': {
+    name: 'Purifier Hot+Cool HP1',
+    protocol: 'pure',
+    heater: true,
+    airflow: true,
+    angles: true,
+    picture: 'hot-cool',
+  },
   358: {
     name: 'Pure Humidify+Cool',
     protocol: 'pure',

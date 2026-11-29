@@ -41,7 +41,8 @@ import {
   OSCILLATION_ANGLES,
   SPEED_MAX,
   SPEED_MIN,
-  TARGET_HUMIDITIES,
+  TARGET_HUMIDITY_MAX,
+  TARGET_HUMIDITY_MIN,
   TARGET_TEMPERATURE_MAX,
   TARGET_TEMPERATURE_MIN,
   TILTS,
@@ -905,19 +906,13 @@ const WATER_HARDNESS_OPTIONS = [
 ];
 
 /**
- * Humidify+Cool: humidification on/off, the automatic humidity, the target
- * (the Dyson app's, or the one set elsewhere, kept as is) and the water
- * hardness.
+ * Humidify+Cool: humidification on/off, the automatic humidity, the manual
+ * target and the water hardness.
  */
 function humidificationButton(state, device) {
   const on = state.hume === 'HUMD' ? true : state.hume === 'OFF' ? false : null;
   const auto = state.haut === 'ON' ? true : state.haut === 'OFF' ? false : null;
   const target = readNumber(state.humt);
-  const targets = [...TARGET_HUMIDITIES];
-  if (target !== null && target >= 30 && target <= 70 && !targets.includes(target)) {
-    targets.push(target);
-    targets.sort((a, b) => a - b);
-  }
   return formButton(device, WIDGET_ACTIONS.HUMIDIFICATION, HUMIDIFICATION_LABEL, 'droplet', on, [
     withDefault(
       { key: FORM_FIELDS.HUMIDIFICATION, type: 'boolean', label: HUMIDIFICATION_LABEL },
@@ -939,19 +934,19 @@ function humidificationButton(state, device) {
     withDefault(
       {
         key: FORM_FIELDS.TARGET_HUMIDITY,
-        type: 'select',
+        type: 'number',
         label: {
-          en: 'Target humidity (manual)',
-          fr: 'Humidité cible (manuel)',
-          de: 'Zielfeuchte (manuell)',
-          es: 'Humedad objetivo (manual)',
+          en: 'Target humidity, manual (%)',
+          fr: 'Humidité cible, manuel (%)',
+          de: 'Zielfeuchte, manuell (%)',
+          es: 'Humedad objetivo, manual (%)',
         },
-        options: targets.map((humidity) => ({
-          value: String(humidity),
-          label: same(`${humidity} %`),
-        })),
+        min: TARGET_HUMIDITY_MIN,
+        max: TARGET_HUMIDITY_MAX,
       },
-      targets.includes(target) ? String(target) : null,
+      target !== null && target >= TARGET_HUMIDITY_MIN && target <= TARGET_HUMIDITY_MAX
+        ? target
+        : null,
     ),
     withDefault(
       {
@@ -1189,7 +1184,9 @@ const ACTION_COMMANDS = {
 /**
  * The STATE-SET of the ventilation form: only the fields that differ from the
  * state at the tap. Choosing a speed or "auto" turns the device on, like the
- * mode list; a width starts the oscillation.
+ * mode list; a width starts the oscillation. The core keeps the values of an
+ * open form when the content is refreshed: a field changed meanwhile from the
+ * remote or the Dyson app, then sent untouched, puts its former value back.
  */
 export function ventilationCommand(model, state, values) {
   const data = {};
@@ -1293,8 +1290,8 @@ export function humidificationCommand(model, state, values) {
   const target = values[FORM_FIELDS.TARGET_HUMIDITY];
   if (
     target !== undefined &&
-    Number(target) >= 30 &&
-    Number(target) <= 70 &&
+    Number(target) >= TARGET_HUMIDITY_MIN &&
+    Number(target) <= TARGET_HUMIDITY_MAX &&
     Number(target) !== readNumber(state.humt)
   ) {
     const humt = commandFor(model, FEATURES.TARGET_HUMIDITY, Number(target), state).humt;

@@ -59,25 +59,25 @@ de la connexion vous demande un nouveau code.
 
 Selon le modèle :
 
-| Fonction                                                                   | Modèles                                                               |
-| -------------------------------------------------------------------------- | --------------------------------------------------------------------- |
-| Marche / arrêt                                                             | tous                                                                  |
-| Liste des modes (arrêt, faible, moyen…)                                    | tous                                                                  |
-| Vitesse (1 à 10)                                                           | tous                                                                  |
-| Mode auto                                                                  | tous                                                                  |
-| Oscillation                                                                | tous sauf le Big+Quiet                                                |
-| Angle d'oscillation (45°, 90°, 180°…)                                      | tours Pure Cool, Purifier Cool, Hot+Cool                              |
-| Inclinaison (0°, 25°, 50°, brise)                                          | Big+Quiet                                                             |
-| Mode nuit                                                                  | tous                                                                  |
-| Sens du flux d'air (avant / arrière)                                       | Pure Cool, Purifier Cool, Hot+Cool, Humidify+Cool (pas les PC1 / HP1) |
-| Mode focus (jet concentré / diffus)                                        | Pure Hot+Cool Link                                                    |
-| Chauffage + consigne (°C)                                                  | Hot+Cool                                                              |
-| Humidification, humidité auto, humidité cible (30 à 70 %), dureté de l'eau | Humidify+Cool                                                         |
-| Température, humidité                                                      | tous sauf le Purifier Cool PC1                                        |
-| PM2.5, PM10 (µg/m³)                                                        | modèles depuis 2018                                                   |
-| Indice COV, indice NO2                                                     | modèles depuis 2018 (COV seul sur « Link »)                           |
-| Formaldéhyde (mg/m³)                                                       | modèles « Formaldehyde » (voir dessous)                               |
-| Usure des filtres                                                          | % (HEPA, charbon), heures sur « Link »                                |
+| Fonction                                                                   | Modèles                                           |
+| -------------------------------------------------------------------------- | ------------------------------------------------- |
+| Marche / arrêt                                                             | tous                                              |
+| Liste des modes (arrêt, faible, moyen…)                                    | tous                                              |
+| Vitesse (1 à 10)                                                           | tous                                              |
+| Mode auto                                                                  | tous                                              |
+| Oscillation                                                                | tous sauf le Big+Quiet                            |
+| Angle d'oscillation (45°, 90°, 180°…)                                      | tours Pure Cool, Purifier Cool, Hot+Cool          |
+| Inclinaison (0°, 25°, 50°, brise)                                          | Big+Quiet                                         |
+| Mode nuit                                                                  | tous                                              |
+| Sens du flux d'air (avant / arrière)                                       | Pure Cool, Purifier Cool, Hot+Cool, Humidify+Cool |
+| Mode focus (jet concentré / diffus)                                        | Pure Hot+Cool Link                                |
+| Chauffage + consigne (°C)                                                  | Hot+Cool                                          |
+| Humidification, humidité auto, humidité cible (30 à 70 %), dureté de l'eau | Humidify+Cool                                     |
+| Température, humidité                                                      | tous (le PC1 dès sa première mesure)              |
+| PM2.5, PM10 (µg/m³)                                                        | modèles depuis 2018                               |
+| Indice COV, indice NO2                                                     | modèles depuis 2018 (COV seul sur « Link »)       |
+| Formaldéhyde (mg/m³)                                                       | modèles « Formaldehyde » (voir dessous)           |
+| Usure des filtres                                                          | % (HEPA, charbon), heures sur « Link »            |
 
 Formaldéhyde : le compte ne dit pas quels modèles ont le capteur (un TP09
 se présente comme un TP07). La fonction apparaît avec la première mesure :
@@ -121,10 +121,10 @@ la brise.
 **Appareil ajouté avant cette version ?** Ouvrez l'onglet **Découverte** et
 cliquez sur **Mettre à jour** sur l'appareil pour obtenir les dernières
 fonctions (inclinaison, mode focus, flux d'air et réglages d'humidité, angle
-d'oscillation, interrupteurs, icônes PM et humidité). Les fonctions qu'un
-modèle n'a pas disparaissent (oscillation du Big+Quiet, température et
-humidité du PC1).
-L'historique et les scènes sont gardés. Le bouton
+d'oscillation, interrupteurs, icônes PM et humidité). L'historique et les
+scènes sont gardés. Le Big+Quiet perd son interrupteur **Oscillation**, qu'il
+n'a jamais eu (il s'incline) : une scène qui l'utilisait doit passer par la
+liste **Inclinaison**. Le bouton
 apparaît dès que l'intégration a redémarré dans sa nouvelle version.
 
 L'état affiché dans Gladys est celui que l'appareil **confirme** : un ordre

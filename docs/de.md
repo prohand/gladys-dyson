@@ -60,25 +60,25 @@ der Verbindungsstatus einen neuen Code an.
 
 Je nach Modell:
 
-| Funktion                                                                  | Modelle                                                             |
-| ------------------------------------------------------------------------- | ------------------------------------------------------------------- |
-| Ein / Aus                                                                 | alle                                                                |
-| Modusliste (aus, niedrig, mittel, hoch...)                                | alle                                                                |
-| Geschwindigkeit (1 bis 10)                                                | alle                                                                |
-| Automatikmodus                                                            | alle                                                                |
-| Oszillation                                                               | alle außer Big+Quiet                                                |
-| Oszillationswinkel (45°, 90°, 180°...)                                    | Türme Pure Cool, Purifier Cool, Hot+Cool                            |
-| Neigung (0°, 25°, 50°, Brise)                                             | Big+Quiet                                                           |
-| Nachtmodus                                                                | alle                                                                |
-| Luftstromrichtung (vorne / hinten)                                        | Pure Cool, Purifier Cool, Hot+Cool, Humidify+Cool (nicht PC1 / HP1) |
-| Fokusmodus (gebündelter / verteilter Luftstrahl)                          | Pure Hot+Cool Link                                                  |
-| Heizung + Solltemperatur (°C)                                             | Hot+Cool                                                            |
-| Befeuchtung, automatische Feuchte, Zielfeuchte (30 bis 70 %), Wasserhärte | Humidify+Cool                                                       |
-| Temperatur, Luftfeuchtigkeit                                              | alle außer Purifier Cool PC1                                        |
-| PM2.5, PM10 (µg/m³)                                                       | Modelle ab 2018                                                     |
-| VOC-Index, NO2-Index                                                      | Modelle ab 2018 (nur VOC bei Link)                                  |
-| Formaldehyd (mg/m³)                                                       | „Formaldehyde“-Modelle (siehe unten)                                |
-| Filterlebensdauer                                                         | % (HEPA, Aktivkohle), Stunden bei Link                              |
+| Funktion                                                                  | Modelle                                           |
+| ------------------------------------------------------------------------- | ------------------------------------------------- |
+| Ein / Aus                                                                 | alle                                              |
+| Modusliste (aus, niedrig, mittel, hoch...)                                | alle                                              |
+| Geschwindigkeit (1 bis 10)                                                | alle                                              |
+| Automatikmodus                                                            | alle                                              |
+| Oszillation                                                               | alle außer Big+Quiet                              |
+| Oszillationswinkel (45°, 90°, 180°...)                                    | Türme Pure Cool, Purifier Cool, Hot+Cool          |
+| Neigung (0°, 25°, 50°, Brise)                                             | Big+Quiet                                         |
+| Nachtmodus                                                                | alle                                              |
+| Luftstromrichtung (vorne / hinten)                                        | Pure Cool, Purifier Cool, Hot+Cool, Humidify+Cool |
+| Fokusmodus (gebündelter / verteilter Luftstrahl)                          | Pure Hot+Cool Link                                |
+| Heizung + Solltemperatur (°C)                                             | Hot+Cool                                          |
+| Befeuchtung, automatische Feuchte, Zielfeuchte (30 bis 70 %), Wasserhärte | Humidify+Cool                                     |
+| Temperatur, Luftfeuchtigkeit                                              | alle (der PC1 ab dem ersten Messwert)             |
+| PM2.5, PM10 (µg/m³)                                                       | Modelle ab 2018                                   |
+| VOC-Index, NO2-Index                                                      | Modelle ab 2018 (nur VOC bei Link)                |
+| Formaldehyd (mg/m³)                                                       | „Formaldehyde“-Modelle (siehe unten)              |
+| Filterlebensdauer                                                         | % (HEPA, Aktivkohle), Stunden bei Link            |
 
 Formaldehyd: Das Konto sagt nicht, welche Modelle den Sensor haben (ein TP09
 meldet sich wie ein TP07). Die Funktion erscheint mit dem ersten Messwert:
@@ -123,10 +123,10 @@ festen Winkel (0°, 25°, 50°) oder die Brise ein.
 **Gerät vor dieser Version hinzugefügt?** Öffne den Tab **Entdecken** und
 klicke beim Gerät auf **Aktualisieren**, um die neuesten Funktionen zu
 erhalten (Neigung, Fokusmodus, Luftstrom und Befeuchtungseinstellungen,
-Oszillationswinkel, Schalter, Symbole für PM und Luftfeuchtigkeit).
-Funktionen, die ein Modell nicht hat, verschwinden (Oszillation des
-Big+Quiet, Temperatur und Luftfeuchtigkeit des PC1).
-Sein Verlauf und seine Szenen bleiben erhalten. Die Schaltfläche erscheint,
+Oszillationswinkel, Schalter, Symbole für PM und Luftfeuchtigkeit). Sein
+Verlauf und seine Szenen bleiben erhalten. Der Big+Quiet verliert seinen
+Schalter **Oszillation**, den er nie hatte (er neigt sich): Eine Szene, die
+ihn verwendet hat, muss die Liste **Neigung** nutzen. Die Schaltfläche erscheint,
 sobald die Integration in ihrer neuen Version neu gestartet wurde.
 
 Gladys zeigt den Zustand, den das Gerät **bestätigt**: Ein Befehl, den das

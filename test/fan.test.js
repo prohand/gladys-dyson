@@ -8,6 +8,7 @@ import {
   commandFor,
   featureKeyOf,
   featureKeys,
+  hasClimateReading,
   hasFormaldehydeReading,
   statesFromEnvironment,
   statesFromProductState,
@@ -404,9 +405,14 @@ test('Humidify+Cool: auto humidity, target humidity, water hardness', () => {
   const device = buildDevice(createFakeGladys(), { serial: 'S', name: 'x' }, HUMIDIFY, 'de');
   const option = (key) =>
     device.features.find((f) => f.external_id.endsWith(`:${key}`)).supported_options;
+  const targets = option(FEATURES.TARGET_HUMIDITY);
+  assert.equal(targets.length, 41, 'every percent from 30 to 70');
   assert.deepEqual(
-    option(FEATURES.TARGET_HUMIDITY).map((o) => o.value),
-    ['30', '40', '50', '60', '70'],
+    [targets[0], targets.at(-1)],
+    [
+      { value: '30', label: '30 %' },
+      { value: '70', label: '70 %' },
+    ],
   );
   assert.deepEqual(
     option(FEATURES.WATER_HARDNESS).map((o) => `${o.value}:${o.label}`),
@@ -423,10 +429,14 @@ test('Humidify+Cool: auto humidity, target humidity, water hardness', () => {
     ],
   );
   assert.deepEqual(
-    statesFromProductState(HUMIDIFY, { humt: '0045', wath: '9999' }),
-    [],
-    'a target or a hardness the app does not offer: no entry of the list',
+    statesFromProductState(HUMIDIFY, { humt: '0045', wath: '9999' }).map(({ key, text }) => [
+      key,
+      text,
+    ]),
+    [[FEATURES.TARGET_HUMIDITY, '45']],
+    'any target the device takes is an entry; an unknown hardness is not',
   );
+  assert.deepEqual(statesFromProductState(HUMIDIFY, { humt: '0080' }), []);
 
   assert.deepEqual(commandFor(HUMIDIFY, FEATURES.AUTO_HUMIDITY, 1), { haut: 'ON' });
   assert.deepEqual(
@@ -440,17 +450,20 @@ test('Humidify+Cool: auto humidity, target humidity, water hardness', () => {
   assert.throws(() => commandFor(PURE, FEATURES.AUTO_HUMIDITY, 1), /cannot be controlled/);
 });
 
-test('PC1 (438M): no temperature nor humidity sensor; HP1 (527M): no airflow', () => {
-  const pc1 = featureKeys(describeModel('438M'));
-  assert.ok(!pc1.includes(FEATURES.TEMPERATURE));
+test('PC1 (438M) and HP1 (527M): their family features, no announced climate sensor on the PC1', () => {
+  const pc1Model = describeModel('438M');
+  const pc1 = featureKeys(pc1Model);
+  assert.ok(!pc1.includes(FEATURES.TEMPERATURE), 'added at the first reading (manager)');
   assert.ok(!pc1.includes(FEATURES.HUMIDITY));
-  assert.ok(!pc1.includes(FEATURES.AIRFLOW_DIRECTION));
   assert.ok(pc1.includes(FEATURES.PM25));
-  const hp1 = featureKeys(describeModel('527M'));
-  assert.ok(hp1.includes(FEATURES.HEATING));
-  assert.ok(!hp1.includes(FEATURES.AIRFLOW_DIRECTION));
-  assert.ok(!hp1.includes(FEATURES.OSCILLATION_ANGLE));
-  assert.ok(hp1.includes(FEATURES.TEMPERATURE));
+  assert.ok(featureKeys({ ...pc1Model, climateSensors: true }).includes(FEATURES.TEMPERATURE));
+  for (const key of [FEATURES.AIRFLOW_DIRECTION, FEATURES.OSCILLATION_ANGLE]) {
+    assert.ok(pc1.includes(key), `${key}: kept until a device says otherwise`);
+    assert.ok(featureKeys(describeModel('527M')).includes(key), key);
+  }
+  assert.ok(featureKeys(describeModel('527M')).includes(FEATURES.TEMPERATURE));
+  assert.equal(hasClimateReading({ tact: '2950' }), true);
+  assert.equal(hasClimateReading({ hact: 'OFF', tact: 'INIT', p25r: '0004' }), false);
 });
 
 test('fan lists use the Gladys FAN types, oscillation and night mode are switches', () => {

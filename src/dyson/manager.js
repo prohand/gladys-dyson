@@ -19,6 +19,7 @@ import {
   commandFor,
   deviceIds,
   featureKeyOf,
+  hasClimateReading,
   hasFormaldehydeReading,
   statesFromEnvironment,
   statesFromProductState,
@@ -150,12 +151,39 @@ export function createDysonManager({
 
   // The product type misses some formaldehyde sensors (models.js): a device
   // whose data carried a reading keeps the sensor, saved with the account.
+  // Same for the temperature and humidity of a model not known to have them,
+  // which a device created with them also keeps: "Update" in the Discover tab
+  // must never drop a feature, with its history and scenes.
   function modelOf(dysonDevice) {
     const model = describeModel(dysonDevice.productType);
     if (model?.protocol === 'pure' && (account.formaldehyde ?? []).includes(dysonDevice.serial)) {
       model.formaldehyde = true;
     }
+    if (
+      model &&
+      !model.climateSensors &&
+      ((account.climateSensors ?? []).includes(dysonDevice.serial) ||
+        hasCreatedFeature(dysonDevice.serial, FEATURES.TEMPERATURE) ||
+        hasCreatedFeature(dysonDevice.serial, FEATURES.HUMIDITY))
+    ) {
+      model.climateSensors = true;
+    }
     return model;
+  }
+
+  function hasCreatedFeature(serial, key) {
+    const ids = deviceIds(gladys, serial);
+    const created = (gladys.devices ?? []).find((device) => device.external_id === ids.device);
+    return (created?.features ?? []).some((feature) => feature.external_id === ids.feature(key));
+  }
+
+  /** First temperature or humidity reading of a model not known to have them. */
+  async function learnClimateSensors(serial, model) {
+    model.climateSensors = true;
+    account.climateSensors = [...new Set([...(account.climateSensors ?? []), serial])];
+    logger.info(`${serial} measures temperature and humidity: use "Update" in the Discover tab`);
+    await save();
+    await publishDiscovered();
   }
 
   /** First formaldehyde reading of a device whose product type did not tell. */
@@ -336,6 +364,9 @@ export function createDysonManager({
     link.on('environment', async (values) => {
       if (model.protocol === 'pure' && !model.formaldehyde && hasFormaldehydeReading(values)) {
         await learnFormaldehyde(serial, model);
+      }
+      if (!model.climateSensors && hasClimateReading(values)) {
+        await learnClimateSensors(serial, model);
       }
       await publish(serial, statesFromEnvironment(model, values));
       await triggers.onEnvironment(device, model, values);

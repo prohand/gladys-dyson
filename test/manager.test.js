@@ -654,6 +654,43 @@ test('a 438E sending formaldehyde readings gets the feature, kept across restart
   assert.equal(hasFormaldehyde(restarted.gladys.discovered[0]), true);
 });
 
+const PC1 = { ...PURE_COOL, productType: '438M' };
+const temperatureId = `ext:dyson:fan:NK6-EU-MHA0000A:${FEATURES.TEMPERATURE}`;
+const hasTemperature = (device) => device.features.some((f) => f.external_id === temperatureId);
+
+test('a PC1 gets temperature and humidity at its first reading, kept across restarts', async () => {
+  const context = setup({ devices: [PC1] });
+  await signIn(context);
+  assert.equal(hasTemperature(context.gladys.discovered[0]), false, 'not announced');
+  const client = context.mqtt.clients[0];
+
+  client.receive({ msg: 'ENVIRONMENTAL-CURRENT-SENSOR-DATA', data: { p25r: '0004', tact: 'OFF' } });
+  await flush();
+  assert.equal(hasTemperature(context.gladys.discovered[0]), false, 'no reading yet');
+
+  client.receive({
+    msg: 'ENVIRONMENTAL-CURRENT-SENSOR-DATA',
+    data: { tact: '2950', hact: '0045' },
+  });
+  await flush();
+  assert.equal(hasTemperature(context.gladys.discovered[0]), true, 'offered for "Update"');
+  assert.deepEqual(context.store.data.climateSensors, ['NK6-EU-MHA0000A']);
+
+  const restarted = setup({ store: context.store, devices: [PC1] });
+  await restarted.manager.start(ACCOUNT_CONFIG);
+  assert.equal(hasTemperature(restarted.gladys.discovered[0]), true);
+});
+
+test('a PC1 created with temperature and humidity keeps them on "Update"', async () => {
+  const context = setup({ devices: [PC1] });
+  await signIn(context);
+  // Created by a version that took the 438M for a 438.
+  context.gladys.devices[0].features.push({ external_id: temperatureId });
+  await context.manager.scan();
+  assert.equal(hasTemperature(context.gladys.discovered[0]), true);
+  assert.equal(context.store.data.climateSensors, undefined, 'nothing learned: just kept');
+});
+
 test('a 438E without formaldehyde readings keeps its features', async () => {
   const context = setup({ devices: [PURIFIER_COOL_E] });
   await signIn(context);

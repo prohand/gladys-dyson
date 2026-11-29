@@ -57,25 +57,25 @@ new code.
 
 Depending on the model:
 
-| Feature                                                                     | Models                                                                |
-| --------------------------------------------------------------------------- | --------------------------------------------------------------------- |
-| On / off                                                                    | all                                                                   |
-| Mode list (off, low, medium, high...)                                       | all                                                                   |
-| Speed (1 to 10)                                                             | all                                                                   |
-| Auto mode                                                                   | all                                                                   |
-| Oscillation                                                                 | all but the Big+Quiet                                                 |
-| Oscillation angle (45°, 90°, 180°...)                                       | Pure Cool, Purifier Cool, Hot+Cool towers                             |
-| Tilt (0°, 25°, 50°, breeze)                                                 | Big+Quiet                                                             |
-| Night mode                                                                  | all                                                                   |
-| Airflow direction (front / back)                                            | Pure Cool, Purifier Cool, Hot+Cool, Humidify+Cool (not the PC1 / HP1) |
-| Focus mode (focused / diffused jet)                                         | Pure Hot+Cool Link                                                    |
-| Heating + target (°C)                                                       | Hot+Cool                                                              |
-| Humidification, auto humidity, target humidity (30 to 70 %), water hardness | Humidify+Cool                                                         |
-| Temperature, humidity                                                       | all but the Purifier Cool PC1                                         |
-| PM2.5, PM10 (µg/m³)                                                         | 2018 and later models                                                 |
-| VOC index, NO2 index                                                        | 2018 and later models (VOC only on Link)                              |
-| Formaldehyde (mg/m³)                                                        | "Formaldehyde" models (see below)                                     |
-| Filter life                                                                 | % (HEPA, carbon), hours on Link models                                |
+| Feature                                                                     | Models                                            |
+| --------------------------------------------------------------------------- | ------------------------------------------------- |
+| On / off                                                                    | all                                               |
+| Mode list (off, low, medium, high...)                                       | all                                               |
+| Speed (1 to 10)                                                             | all                                               |
+| Auto mode                                                                   | all                                               |
+| Oscillation                                                                 | all but the Big+Quiet                             |
+| Oscillation angle (45°, 90°, 180°...)                                       | Pure Cool, Purifier Cool, Hot+Cool towers         |
+| Tilt (0°, 25°, 50°, breeze)                                                 | Big+Quiet                                         |
+| Night mode                                                                  | all                                               |
+| Airflow direction (front / back)                                            | Pure Cool, Purifier Cool, Hot+Cool, Humidify+Cool |
+| Focus mode (focused / diffused jet)                                         | Pure Hot+Cool Link                                |
+| Heating + target (°C)                                                       | Hot+Cool                                          |
+| Humidification, auto humidity, target humidity (30 to 70 %), water hardness | Humidify+Cool                                     |
+| Temperature, humidity                                                       | all (the PC1 from its first reading)              |
+| PM2.5, PM10 (µg/m³)                                                         | 2018 and later models                             |
+| VOC index, NO2 index                                                        | 2018 and later models (VOC only on Link)          |
+| Formaldehyde (mg/m³)                                                        | "Formaldehyde" models (see below)                 |
+| Filter life                                                                 | % (HEPA, carbon), hours on Link models            |
 
 Formaldehyde: the account does not say which models have the sensor (a TP09
 reports as a TP07). The feature appears with the first reading: open the
@@ -115,8 +115,9 @@ breeze.
 **Device added before this version?** Open the **Discover** tab and click
 **Update** on the device to get the latest features (tilt, focus mode,
 airflow and humidity settings, oscillation angle, switches, PM and humidity
-icons). The features a model does not have go away (the Big+Quiet
-oscillation, the PC1 temperature and humidity). Its history and scenes are kept. The button shows up as soon as the integration
+icons). Its history and scenes are kept. The Big+Quiet loses its
+**Oscillation** switch, which it never had (it tilts): a scene that used it
+has to use the **Tilt** list. The button shows up as soon as the integration
 has restarted in its new version.
 
 Gladys shows the state the device **confirms**: an order the device refused

@@ -94,9 +94,15 @@ const ANGLE_MAX = 355;
 export const TILTS = ['0', '25', '50', 'breeze'];
 const TILT_BREEZE = '0359';
 
-// The humidity targets of the Dyson app, and the water hardness. The device
-// stores the hardness as the interval of its deep clean cycle.
-export const TARGET_HUMIDITIES = [30, 40, 50, 60, 70];
+// The humidity targets the device takes, every percent from 30 to 70: a
+// target set elsewhere is always an entry of the list. The water hardness is
+// stored by the device as the interval of its deep clean cycle.
+export const TARGET_HUMIDITY_MIN = 30;
+export const TARGET_HUMIDITY_MAX = 70;
+export const TARGET_HUMIDITIES = Array.from(
+  { length: TARGET_HUMIDITY_MAX - TARGET_HUMIDITY_MIN + 1 },
+  (_, index) => TARGET_HUMIDITY_MIN + index,
+);
 export const WATER_HARDNESS = { soft: '2025', medium: '1350', hard: '0675' };
 
 /** The languages the feature names are written in. */
@@ -212,8 +218,8 @@ const DEFINITIONS = {
       { en: 'Target humidity', fr: 'Humidité cible', de: 'Zielfeuchte', es: 'Humedad objetivo' },
       CATEGORIES.TEXT,
       TYPES.TEXT.SELECT,
-      30,
-      70,
+      TARGET_HUMIDITY_MIN,
+      TARGET_HUMIDITY_MAX,
       {
         keep_history: false,
         supported_options: TARGET_HUMIDITIES.map((humidity) => ({
@@ -579,7 +585,7 @@ function tiltCommand(tilt) {
   return { oton: 'OFF', anct: 'CUST', otal: angle, otau: angle };
 }
 
-/** "0050" -> "50" when it is one of the Dyson app targets, else null. */
+/** "0045" -> "45", null outside 30-70 %. */
 export function targetHumidityOf(state) {
   const target = readNumber(state.humt);
   return TARGET_HUMIDITIES.includes(target) ? String(target) : null;
@@ -697,6 +703,14 @@ export function statesFromProductState(model, values, state = values) {
 const pick = (values, key, legacy) => (values[key] !== undefined ? values[key] : values[legacy]);
 
 /**
+ * Whether sensor data carries a temperature or humidity reading: the PC1
+ * (438M) is not known to measure them (models.js), its data says.
+ */
+export function hasClimateReading(values) {
+  return readNumber(values.tact) !== null || readNumber(values.hact) !== null;
+}
+
+/**
  * Whether sensor data carries a formaldehyde reading. The product type does not
  * say it for every model (a TP09 reports as 438E, like the TP07 without the
  * sensor): the data does.
@@ -798,7 +812,7 @@ export function commandFor(model, key, value, current = {}) {
     case FEATURES.TARGET_HUMIDITY: {
       // A target means "this humidity": the automatic one is turned off.
       const target = Math.round(Number(value));
-      if (model.humidifier && target >= 30 && target <= 70) {
+      if (model.humidifier && target >= TARGET_HUMIDITY_MIN && target <= TARGET_HUMIDITY_MAX) {
         return { haut: 'OFF', humt: pad4(target) };
       }
       break;

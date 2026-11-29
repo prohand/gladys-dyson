@@ -849,35 +849,35 @@ test('controls widget of a humidifier: the humidity it aims for, and its form', 
     [
       ['humidification', true],
       ['auto_humidity', false],
-      ['target_humidity', '45'],
+      ['target_humidity', 45],
       ['water_hardness', 'soft'],
     ],
   );
   assert.deepEqual(
-    form.target_humidity.options.map((o) => o.value),
-    ['30', '40', '45', '50', '60', '70'],
-    'a target set elsewhere is kept as an entry',
+    [form.target_humidity.type, form.target_humidity.min, form.target_humidity.max],
+    ['number', 30, 70],
+    'any target the device takes',
   );
 
   const send = (values) => humidificationCommand(humidifier, state, values);
   const asOpened = {
     humidification: true,
     auto_humidity: false,
-    target_humidity: '45',
+    target_humidity: 45,
     water_hardness: 'soft',
   };
   assert.deepEqual(send(asOpened), {}, 'as it opened');
-  assert.deepEqual(send({ ...asOpened, target_humidity: '60', water_hardness: 'hard' }), {
+  assert.deepEqual(send({ ...asOpened, target_humidity: 60, water_hardness: 'hard' }), {
     humt: '0060',
     wath: '0675',
   });
   assert.deepEqual(send({ ...asOpened, auto_humidity: true }), { haut: 'ON' });
   assert.deepEqual(
-    send({ ...asOpened, auto_humidity: true, target_humidity: '60' }),
+    send({ ...asOpened, auto_humidity: true, target_humidity: 60 }),
     { humt: '0060', haut: 'ON' },
     'the manual target kept for later, the automatic one in use',
   );
-  assert.deepEqual(send({ ...asOpened, target_humidity: '90', water_hardness: 'x' }), {});
+  assert.deepEqual(send({ ...asOpened, target_humidity: 90, water_hardness: 'x' }), {});
 });
 
 // The core renders a widget in its reader's language, English as fallback:
