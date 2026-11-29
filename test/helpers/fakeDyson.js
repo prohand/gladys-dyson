@@ -46,6 +46,9 @@ export function createFakeCloud({ devices = [PURE_COOL] } = {}) {
     api: {
       async requestCode(email, culture) {
         calls.push({ method: 'requestCode', email, culture });
+        if (cloud.requestError) {
+          throw cloud.requestError;
+        }
         return 'challenge-1';
       },
       async verifyCode(params) {

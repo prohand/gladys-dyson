@@ -235,10 +235,14 @@ dashboard.
 
 ## Buttons
 
+A message in green means the button did its job; a message in red says what
+failed and what to do.
+
 - **Receive a code** / **Validate the code**: sign in to the Dyson account.
 - **Test the connection**: reads the account's device list again and shows,
   for each device, the path in use (local, Dyson cloud, unreachable) and,
-  on a fallback, why.
+  on a fallback, why. Red when the account is not signed in, has no
+  supported device, or a device does not answer.
 - **Sign out**: deletes the token and the device list kept by the
   integration. The devices stay in Gladys.
 

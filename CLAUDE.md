@@ -45,6 +45,7 @@ src/dyson/store.js        /data/dyson-account.json (token, device list, addresse
 src/devices/fan.js        Gladys device + features of a model, states <-> Dyson values
 src/capabilities/triggers.js  scene triggers: air quality level, filter low, connection
 src/capabilities/scenes.js    scene actions: apply_settings, set_sleep_timer
+src/capabilities/actions.js   Configuration screen buttons: ActionFailure, shown in red
 src/capabilities/widget.js    dashboard widgets dyson_air, dyson_controls (content, actions, pictures)
 assets/devices/           drawings of the products (controls widget), copied into the image
 gladys-assistant-integration.json  manifest: config_schema, actions, transports

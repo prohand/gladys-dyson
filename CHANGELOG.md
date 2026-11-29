@@ -10,6 +10,15 @@ becomes the notes of the version's GitHub Release.
 
 ## [Unreleased]
 
+### Fixed
+
+- The Configuration screen shows a failed button in red, in the language of
+  the user: not signed in yet, a code Dyson refused or did not send, the Dyson
+  cloud not answering, or a device that does not answer "Test the
+  connection". These messages used to show in green, or in English only.
+- "Validate the code" with an empty field says where to type the code,
+  instead of "fields.code: required".
+
 ## [1.9.0] - 2026-11-29
 
 ### Changed

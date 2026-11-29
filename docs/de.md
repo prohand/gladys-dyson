@@ -254,10 +254,14 @@ Die Modusliste und den Geschwindigkeitsregler gibt es auch in einer Box
 
 ## Schaltflächen
 
+Eine grüne Meldung bedeutet, dass die Schaltfläche ihre Aufgabe erledigt hat;
+eine rote Meldung sagt, was fehlgeschlagen ist und was zu tun ist.
+
 - **Code erhalten** / **Code bestätigen**: Anmeldung beim Dyson-Konto.
 - **Verbindung testen**: liest die Geräteliste des Kontos erneut und zeigt für
   jedes Gerät den verwendeten Weg (lokal, Dyson-Cloud, nicht erreichbar) und,
-  bei einem Ersatzweg, den Grund.
+  bei einem Ersatzweg, den Grund. Rot, wenn das Konto nicht angemeldet ist,
+  kein unterstütztes Gerät hat oder ein Gerät nicht antwortet.
 - **Abmelden**: löscht das Token und die von der Integration gespeicherte
   Geräteliste. Die Geräte bleiben in Gladys.
 

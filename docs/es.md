@@ -253,11 +253,16 @@ caja «Dispositivos» de su panel.
 
 ## Botones
 
+Un mensaje en verde indica que el botón ha hecho su trabajo; un mensaje en rojo
+dice qué ha fallado y qué hacer.
+
 - **Recibir un código** / **Validar el código**: iniciar sesión en la cuenta
   Dyson.
 - **Probar la conexión**: vuelve a leer la lista de dispositivos de la cuenta y
   muestra, para cada dispositivo, la vía en uso (local, nube de Dyson,
-  inaccesible) y, en caso de respaldo, el motivo.
+  inaccesible) y, en caso de respaldo, el motivo. En rojo cuando la cuenta no
+  ha iniciado sesión, no tiene ningún dispositivo compatible o un dispositivo no
+  responde.
 - **Cerrar sesión**: elimina el token y la lista de dispositivos guardados por
   la integración. Los dispositivos permanecen en Gladys.
 
