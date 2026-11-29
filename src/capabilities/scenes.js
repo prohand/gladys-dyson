@@ -14,7 +14,7 @@
 // -----------------------------------------------------------------------------
 
 import { createLogger } from '@gladysassistant/integration-sdk';
-import { FAN_MODES, FEATURES, commandFor } from '../devices/fan.js';
+import { FEATURES, commandFor } from '../devices/fan.js';
 import { pad4 } from '../dyson/protocol.js';
 
 const logger = createLogger({ name: 'scenes' });
@@ -44,10 +44,9 @@ export function settingsCommand(model, fields, current = {}) {
   if (fields.power === 'on') {
     merge(FEATURES.POWER, 1);
   }
-  // Auto turns the device on, like a speed does: the "auto" entry of the
-  // mode list, since the auto flag alone leaves an off device off.
+  // Auto turns the device on, like a speed does (commandFor).
   if (fields.mode === 'auto') {
-    merge(FEATURES.FAN_MODE, FAN_MODES.AUTO);
+    merge(FEATURES.AUTO, 1);
   } else if (isSet(fields.speed) && Number.isFinite(Number(fields.speed))) {
     merge(FEATURES.SPEED, Number(fields.speed));
   } else if (fields.mode === 'manual') {

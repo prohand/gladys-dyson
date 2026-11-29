@@ -97,8 +97,9 @@ Les valeurs sont celles de l'application MyDyson. Les indices COV et NO2 sont
 ceux de Dyson : de 0 (air propre) à 10, en nombres entiers comme dans
 l'application.
 
-Choisir une vitesse allume l'appareil et coupe le mode auto. En mode auto,
-aucune vitesse n'est affichée.
+Choisir une vitesse allume l'appareil et coupe le mode auto. Activer **Mode
+auto** allume l'appareil en mode auto ; l'interrupteur n'est sur marche que
+quand l'appareil tourne en auto. En mode auto, aucune vitesse n'est affichée.
 
 La **liste des modes** marche comme pour les ventilateurs Matter : Arrêt,
 Faible (vitesse 1), Moyen (vitesse 5), Fort (vitesse 10) et Auto. Elle suit la

@@ -299,7 +299,7 @@ test('the control buttons change the device, from the state at the tap', async (
   await tap('airflow', 1);
   assert.deepEqual(commands, [
     ['power', 0],
-    ['fan-mode', 4],
+    ['auto', 1],
     ['auto', 0],
     ['speed', 5],
     ['speed', 3],

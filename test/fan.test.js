@@ -149,6 +149,22 @@ test('an automatic speed publishes no speed, a partial change only what changed'
   });
 });
 
+test('the auto switch is on only while the device runs in auto', () => {
+  const autoOf = (values, state) =>
+    byKey(statesFromProductState(PURE, values, { ...state, ...values }))[FEATURES.AUTO];
+  const inAuto = { fpwr: 'ON', auto: 'ON', fnsp: 'AUTO' };
+
+  assert.equal(autoOf(inAuto), 1);
+  assert.equal(
+    autoOf({ fpwr: 'OFF' }, inAuto),
+    0,
+    'turned off: the flag stays, the switch goes off',
+  );
+  assert.equal(autoOf({ fpwr: 'ON' }, { ...inAuto, fpwr: 'OFF' }), 1, 'back on, in auto');
+  assert.equal(autoOf({ auto: 'ON' }, { fpwr: 'OFF', auto: 'OFF' }), 0, 'auto flag set while off');
+  assert.equal(autoOf({ nmod: 'ON' }, inAuto), undefined, 'neither changed: nothing published');
+});
+
 test('product state of a Link model: one key for power and auto', () => {
   assert.deepEqual(
     byKey(statesFromProductState(LINK_HEATER, { fmod: 'AUTO', filf: '2150', hmod: 'OFF' })),
@@ -233,7 +249,8 @@ test('sensors warming up publish nothing; Link models read vact', () => {
 test('commands of a 2018+ model', () => {
   assert.deepEqual(commandFor(PURE, FEATURES.POWER, 1), { fpwr: 'ON' });
   assert.deepEqual(commandFor(PURE, FEATURES.POWER, 0), { fpwr: 'OFF' });
-  assert.deepEqual(commandFor(PURE, FEATURES.AUTO, 1), { auto: 'ON' });
+  assert.deepEqual(commandFor(PURE, FEATURES.AUTO, 1), { fpwr: 'ON', auto: 'ON' }, 'runs');
+  assert.deepEqual(commandFor(PURE, FEATURES.AUTO, 0), { auto: 'OFF' }, 'power as is');
   assert.deepEqual(commandFor(PURE, FEATURES.SPEED, 4), { fpwr: 'ON', auto: 'OFF', fnsp: '0004' });
   assert.deepEqual(commandFor(PURE, FEATURES.SPEED, 42), {
     fpwr: 'ON',

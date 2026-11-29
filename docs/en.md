@@ -92,8 +92,9 @@ oscillation angle): give the row a name of your own in the box settings.
 The values are the ones the MyDyson app shows. The VOC and NO2 indexes are
 Dyson's: from 0 (clean air) to 10, as whole numbers like in the app.
 
-Choosing a speed turns the device on and the auto mode off. In auto mode, no
-speed is shown.
+Choosing a speed turns the device on and the auto mode off. Turning **Auto
+mode** on turns the device on in auto; the switch is on only while the device
+runs in auto. In auto mode, no speed is shown.
 
 The **mode list** works like the Matter fans: Off, Low (speed 1), Medium
 (speed 5), High (speed 10) and Auto. It follows the speed, so the list and the

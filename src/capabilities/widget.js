@@ -1036,10 +1036,8 @@ const speedStep = (step) => (state) => {
 /** Action key -> the feature it changes, and its value from the params or the state. */
 const ACTION_COMMANDS = {
   [WIDGET_ACTIONS.POWER]: (params) => [FEATURES.POWER, () => flag(params)],
-  // Auto turns the device on, like choosing auto or a speed in the form (the
-  // "auto" entry of the mode list); leaving auto keeps it running.
-  [WIDGET_ACTIONS.AUTO]: (params) =>
-    flag(params) === 1 ? [FEATURES.FAN_MODE, () => FAN_MODES.AUTO] : [FEATURES.AUTO, () => 0],
+  // Auto turns the device on, like choosing auto or a speed in the form.
+  [WIDGET_ACTIONS.AUTO]: (params) => [FEATURES.AUTO, () => flag(params)],
   [WIDGET_ACTIONS.SPEED_DOWN]: () => [FEATURES.SPEED, speedStep(-1)],
   [WIDGET_ACTIONS.SPEED_UP]: () => [FEATURES.SPEED, speedStep(1)],
   [WIDGET_ACTIONS.OSCILLATION]: (params) => [FEATURES.OSCILLATION, () => flag(params)],

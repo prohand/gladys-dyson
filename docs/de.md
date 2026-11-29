@@ -98,7 +98,9 @@ sind die von Dyson: von 0 (saubere Luft) bis 10, als ganze Zahlen wie in der
 App.
 
 Die Wahl einer Geschwindigkeit schaltet das Gerät ein und den Automatikmodus
-aus. Im Automatikmodus wird keine Geschwindigkeit angezeigt.
+aus. **Automatikmodus** einzuschalten schaltet das Gerät im Automatikmodus ein;
+der Schalter ist nur an, solange das Gerät im Automatikmodus läuft. Im
+Automatikmodus wird keine Geschwindigkeit angezeigt.
 
 Die **Modusliste** funktioniert wie bei den Matter-Ventilatoren: Aus, Niedrig
 (Geschwindigkeit 1), Mittel (Geschwindigkeit 5), Hoch (Geschwindigkeit 10) und

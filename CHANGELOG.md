@@ -29,6 +29,11 @@ becomes the notes of the version's GitHub Release.
 - The "Apply Dyson settings" scene action turns the device on when its mode
   is Auto, as it already did for a speed. It used to set the auto mode of an
   off device without turning it on.
+- The "Auto mode" switch of a device turns the device on in auto, and it is
+  on only while the device runs in auto. It used to stay on while the device
+  was off with its auto mode kept, so it could not turn the device on: a
+  scene that checks this switch now sees it go off when the device is turned
+  off. Link models already worked this way.
 
 ## [1.8.4] - 2026-11-17
 

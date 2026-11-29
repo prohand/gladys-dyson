@@ -97,8 +97,10 @@ Los valores son los que muestra la aplicación MyDyson. Los índices COV y NO2
 son los de Dyson: de 0 (aire limpio) a 10, en números enteros como en la
 aplicación.
 
-Elegir una velocidad enciende el dispositivo y desactiva el modo automático. En
-modo automático no se muestra ninguna velocidad.
+Elegir una velocidad enciende el dispositivo y desactiva el modo automático.
+Activar **Modo automático** enciende el dispositivo en modo automático; el
+interruptor solo está activado mientras el dispositivo funciona en modo
+automático. En modo automático no se muestra ninguna velocidad.
 
 La **lista de modos** funciona como en los ventiladores Matter: Apagado, Baja
 (velocidad 1), Media (velocidad 5), Alta (velocidad 10) y Auto. Sigue a la
