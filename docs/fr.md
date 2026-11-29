@@ -59,23 +59,25 @@ de la connexion vous demande un nouveau code.
 
 Selon le modèle :
 
-| Fonction                                | Modèles                                     |
-| --------------------------------------- | ------------------------------------------- |
-| Marche / arrêt                          | tous                                        |
-| Liste des modes (arrêt, faible, moyen…) | tous                                        |
-| Vitesse (1 à 10)                        | tous                                        |
-| Mode auto                               | tous                                        |
-| Oscillation                             | tous                                        |
-| Angle d'oscillation (45°, 90°, 180°…)   | tours Pure Cool, Purifier Cool, Hot+Cool    |
-| Mode nuit                               | tous                                        |
-| Sens du flux d'air (avant / arrière)    | Pure Cool, Purifier Cool, Hot+Cool          |
-| Chauffage + consigne (°C)               | Hot+Cool                                    |
-| Humidification                          | Humidify+Cool                               |
-| Température, humidité                   | tous                                        |
-| PM2.5, PM10 (µg/m³)                     | modèles depuis 2018                         |
-| Indice COV, indice NO2                  | modèles depuis 2018 (COV seul sur « Link ») |
-| Formaldéhyde (mg/m³)                    | modèles « Formaldehyde » (voir dessous)     |
-| Usure des filtres                       | % (HEPA, charbon), heures sur « Link »      |
+| Fonction                                                                   | Modèles                                                               |
+| -------------------------------------------------------------------------- | --------------------------------------------------------------------- |
+| Marche / arrêt                                                             | tous                                                                  |
+| Liste des modes (arrêt, faible, moyen…)                                    | tous                                                                  |
+| Vitesse (1 à 10)                                                           | tous                                                                  |
+| Mode auto                                                                  | tous                                                                  |
+| Oscillation                                                                | tous sauf le Big+Quiet                                                |
+| Angle d'oscillation (45°, 90°, 180°…)                                      | tours Pure Cool, Purifier Cool, Hot+Cool                              |
+| Inclinaison (0°, 25°, 50°, brise)                                          | Big+Quiet                                                             |
+| Mode nuit                                                                  | tous                                                                  |
+| Sens du flux d'air (avant / arrière)                                       | Pure Cool, Purifier Cool, Hot+Cool, Humidify+Cool (pas les PC1 / HP1) |
+| Mode focus (jet concentré / diffus)                                        | Pure Hot+Cool Link                                                    |
+| Chauffage + consigne (°C)                                                  | Hot+Cool                                                              |
+| Humidification, humidité auto, humidité cible (30 à 70 %), dureté de l'eau | Humidify+Cool                                                         |
+| Température, humidité                                                      | tous sauf le Purifier Cool PC1                                        |
+| PM2.5, PM10 (µg/m³)                                                        | modèles depuis 2018                                                   |
+| Indice COV, indice NO2                                                     | modèles depuis 2018 (COV seul sur « Link »)                           |
+| Formaldéhyde (mg/m³)                                                       | modèles « Formaldehyde » (voir dessous)                               |
+| Usure des filtres                                                          | % (HEPA, charbon), heures sur « Link »                                |
 
 Formaldéhyde : le compte ne dit pas quels modèles ont le capteur (un TP09
 se présente comme un TP07). La fonction apparaît avec la première mesure :
@@ -112,9 +114,16 @@ direction où pointe l'appareil. Pour l'arrêter, utilisez l'interrupteur
 Oscillation. Une largeur réglée autrement (autre application) n'affiche
 aucune entrée dans la liste.
 
+Sur les Humidify+Cool, choisir une **Humidité cible** coupe l'humidité auto.
+La liste **Inclinaison** du Big+Quiet règle un angle fixe (0°, 25°, 50°) ou
+la brise.
+
 **Appareil ajouté avant cette version ?** Ouvrez l'onglet **Découverte** et
 cliquez sur **Mettre à jour** sur l'appareil pour obtenir les dernières
-fonctions (angle d'oscillation, interrupteurs, icônes PM et humidité).
+fonctions (inclinaison, mode focus, flux d'air et réglages d'humidité, angle
+d'oscillation, interrupteurs, icônes PM et humidité). Les fonctions qu'un
+modèle n'a pas disparaissent (oscillation du Big+Quiet, température et
+humidité du PC1).
 L'historique et les scènes sont gardés. Le bouton
 apparaît dès que l'intégration a redémarré dans sa nouvelle version.
 
@@ -183,20 +192,22 @@ des quatre polluants.
   tourne. Les photos Dyson ne peuvent pas être fournies et le compte n'en
   donne pas : ce sont des dessins. Le réglage **Afficher le dessin de
   l'appareil** le masque ;
-- l'état : température, humidité, oscillation (avec son angle), flux d'air,
+- l'état : température, humidité, oscillation (avec son angle) ou inclinaison, flux d'air,
   chauffage (avec sa consigne) ou humidification, le mode nuit quand il est
   actif, et la connexion en dernier ;
 - quatre boutons :
   - **Allumer** / **Éteindre** ;
   - **Chauffage** sur les Hot+Cool, **Humidification** sur les
     Humidify+Cool : un petit formulaire dans le widget (chauffage et
-    consigne ; humidification). Le bouton est plein quand l'appareil chauffe
-    ou humidifie. Sur les autres modèles, **Mode auto**, en un clic ;
+    consigne ; humidification, humidité auto, humidité cible et dureté de
+    l'eau). Le bouton est plein quand l'appareil chauffe ou humidifie. Sur
+    les autres modèles, **Mode auto**, en un clic ;
   - **Ventilation** : un formulaire avec la vitesse (auto, ou 1 à 10),
     l'oscillation (arrêt, ou 45°, 90°, 180°, 350° sur les tours ; marche /
-    arrêt sur les autres modèles), le flux d'air (avant / arrière, sur les
-    modèles qui l'ont) et la minuterie (arrêt, de 15 min à 9 h ; quand une
-    minuterie tourne, **En cours** la garde) ;
+    arrêt sur les autres modèles ; l'inclinaison sur le Big+Quiet : 0°, 25°,
+    50° ou brise), le flux d'air (avant / arrière sur les modèles qui l'ont ;
+    jet concentré / diffus sur le Hot+Cool Link) et la minuterie (arrêt, de
+    15 min à 9 h ; quand une minuterie tourne, **En cours** la garde) ;
   - **Mode nuit**, en un clic, plein quand il est actif.
 
 Un formulaire s'ouvre rempli avec les réglages de l'appareil ; **Envoyer**

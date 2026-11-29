@@ -51,7 +51,8 @@ export function settingsCommand(model, fields, current = {}) {
   } else if (fields.mode === 'manual') {
     merge(FEATURES.AUTO, 0);
   }
-  if (fields.oscillation === 'on' || fields.oscillation === 'off') {
+  // The Big+Quiet tilts instead: it has no left / right oscillation.
+  if (model.oscillation && (fields.oscillation === 'on' || fields.oscillation === 'off')) {
     merge(FEATURES.OSCILLATION, fields.oscillation === 'on' ? 1 : 0);
   }
   if (fields.night_mode === 'on' || fields.night_mode === 'off') {

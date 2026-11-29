@@ -42,6 +42,14 @@ test('oscillation keeps the dialect of the device', () => {
   });
 });
 
+test('the Big+Quiet has no oscillation to set: the rest of the order still goes', () => {
+  const bigQuiet = describeModel('664');
+  assert.equal(settingsCommand(bigQuiet, { oscillation: 'on' }), null);
+  assert.deepEqual(settingsCommand(bigQuiet, { oscillation: 'on', night_mode: 'on' }), {
+    nmod: 'ON',
+  });
+});
+
 test('sleep timer: minutes on four digits, 0 cancels, capped at 9 hours', () => {
   assert.deepEqual(sleepTimerCommand(60), { sltm: '0060' });
   assert.deepEqual(sleepTimerCommand(0), { sltm: 'OFF' });

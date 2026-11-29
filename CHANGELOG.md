@@ -21,6 +21,24 @@ becomes the notes of the version's GitHub Release.
   The widgets already on a dashboard switch by themselves. The "Dyson air
   quality" widget does not change.
 
+### Added
+
+- Big+Quiet: a **Tilt** list (0°, 25°, 50°, breeze), in the device and in the
+  ventilation form of the controls widget.
+- Pure Hot+Cool Link: a **Focus mode** switch (focused or diffused jet), in the
+  device and as the airflow of the ventilation form.
+- Humidify+Cool: the front / back **airflow direction**, **auto humidity**, a
+  **target humidity** list (30 to 70 %) and the **water hardness**, in the
+  device and in the widget's humidification form.
+
+### Fixed
+
+- Big+Quiet: no more oscillation switch, which it does not have (it tilts).
+- Purifier Cool PC1 (438M): no temperature, humidity nor airflow direction
+  features, which it does not have; Purifier Hot+Cool HP1 (527M): no airflow
+  direction nor oscillation angle. Use **Update** in the Discover tab to get
+  the new list of features of a device added before.
+
 ## [1.8.4] - 2026-11-17
 
 ### Changed

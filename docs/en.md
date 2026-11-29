@@ -57,23 +57,25 @@ new code.
 
 Depending on the model:
 
-| Feature                               | Models                                    |
-| ------------------------------------- | ----------------------------------------- |
-| On / off                              | all                                       |
-| Mode list (off, low, medium, high...) | all                                       |
-| Speed (1 to 10)                       | all                                       |
-| Auto mode                             | all                                       |
-| Oscillation                           | all                                       |
-| Oscillation angle (45°, 90°, 180°...) | Pure Cool, Purifier Cool, Hot+Cool towers |
-| Night mode                            | all                                       |
-| Airflow direction (front / back)      | Pure Cool, Purifier Cool, Hot+Cool        |
-| Heating + target (°C)                 | Hot+Cool                                  |
-| Humidification                        | Humidify+Cool                             |
-| Temperature, humidity                 | all                                       |
-| PM2.5, PM10 (µg/m³)                   | 2018 and later models                     |
-| VOC index, NO2 index                  | 2018 and later models (VOC only on Link)  |
-| Formaldehyde (mg/m³)                  | "Formaldehyde" models (see below)         |
-| Filter life                           | % (HEPA, carbon), hours on Link models    |
+| Feature                                                                     | Models                                                                |
+| --------------------------------------------------------------------------- | --------------------------------------------------------------------- |
+| On / off                                                                    | all                                                                   |
+| Mode list (off, low, medium, high...)                                       | all                                                                   |
+| Speed (1 to 10)                                                             | all                                                                   |
+| Auto mode                                                                   | all                                                                   |
+| Oscillation                                                                 | all but the Big+Quiet                                                 |
+| Oscillation angle (45°, 90°, 180°...)                                       | Pure Cool, Purifier Cool, Hot+Cool towers                             |
+| Tilt (0°, 25°, 50°, breeze)                                                 | Big+Quiet                                                             |
+| Night mode                                                                  | all                                                                   |
+| Airflow direction (front / back)                                            | Pure Cool, Purifier Cool, Hot+Cool, Humidify+Cool (not the PC1 / HP1) |
+| Focus mode (focused / diffused jet)                                         | Pure Hot+Cool Link                                                    |
+| Heating + target (°C)                                                       | Hot+Cool                                                              |
+| Humidification, auto humidity, target humidity (30 to 70 %), water hardness | Humidify+Cool                                                         |
+| Temperature, humidity                                                       | all but the Purifier Cool PC1                                         |
+| PM2.5, PM10 (µg/m³)                                                         | 2018 and later models                                                 |
+| VOC index, NO2 index                                                        | 2018 and later models (VOC only on Link)                              |
+| Formaldehyde (mg/m³)                                                        | "Formaldehyde" models (see below)                                     |
+| Filter life                                                                 | % (HEPA, carbon), hours on Link models                                |
 
 Formaldehyde: the account does not say which models have the sensor (a TP09
 reports as a TP07). The feature appears with the first reading: open the
@@ -106,9 +108,15 @@ The **oscillation angle** list offers the widths of the Dyson app: 45°, 90°,
 device points to. To stop it, use the Oscillation switch. A width set
 otherwise (another app) shows no entry in the list.
 
+On the Humidify+Cool, choosing a **Target humidity** turns the auto humidity
+off. The Big+Quiet **Tilt** list sets a fixed angle (0°, 25°, 50°) or the
+breeze.
+
 **Device added before this version?** Open the **Discover** tab and click
-**Update** on the device to get the latest features (oscillation angle,
-switches, PM and humidity icons). Its history and scenes are kept. The button shows up as soon as the integration
+**Update** on the device to get the latest features (tilt, focus mode,
+airflow and humidity settings, oscillation angle, switches, PM and humidity
+icons). The features a model does not have go away (the Big+Quiet
+oscillation, the PC1 temperature and humidity). Its history and scenes are kept. The button shows up as soon as the integration
 has restarted in its new version.
 
 Gladys shows the state the device **confirms**: an order the device refused
@@ -172,20 +180,22 @@ pollutants.
   Big+Quiet), with air lines while the fan runs. Dyson photos cannot be
   shipped and the account gives none: these are drawings. The **Show the
   device drawing** setting hides it;
-- the status: temperature, humidity, oscillation (with its angle), airflow,
+- the status: temperature, humidity, oscillation (with its angle) or tilt, airflow,
   heating (with its target) or humidification, the night mode while it is
   on, and the connection last;
 - four buttons:
   - **Turn on** / **Turn off**;
   - **Heating** on the Hot+Cool, **Humidification** on the Humidify+Cool: a
-    small form in the widget (heating and target temperature;
-    humidification). The button is filled while the device heats or
-    humidifies. On the other models, **Auto mode**, in one click;
+    small form in the widget (heating and target temperature; humidification,
+    auto humidity, target humidity and water hardness). The button is filled
+    while the device heats or humidifies. On the other models, **Auto mode**,
+    in one click;
   - **Ventilation**: a form with the speed (auto, or 1 to 10), the
     oscillation (off, or 45°, 90°, 180°, 350° on the towers; on / off on the
-    other models), the airflow (front / back, on the models that have it) and
-    the sleep timer (off, 15 min to 9 h; while a timer runs, **Running**
-    keeps it);
+    other models; the tilt on the Big+Quiet: 0°, 25°, 50° or breeze), the
+    airflow (front / back on the models that have it; focused / diffused jet
+    on the Hot+Cool Link) and the sleep timer (off, 15 min to 9 h; while a
+    timer runs, **Running** keeps it);
   - **Night mode**, in one click, filled while it is on.
 
 A form opens filled with the device's settings; **Send** only sends what you

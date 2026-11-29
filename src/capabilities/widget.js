@@ -41,11 +41,15 @@ import {
   OSCILLATION_ANGLES,
   SPEED_MAX,
   SPEED_MIN,
+  TARGET_HUMIDITIES,
   TARGET_TEMPERATURE_MAX,
   TARGET_TEMPERATURE_MIN,
+  TILTS,
   commandFor,
   fanModeOf,
   oscillationAngleOf,
+  tiltOf,
+  waterHardnessOf,
 } from '../devices/fan.js';
 import { kelvinTenthsToCelsius, readNumber } from '../dyson/protocol.js';
 import { SCENE_ACTIONS, SLEEP_TIMER_MAX_MINUTES, sleepTimerCommand } from './scenes.js';
@@ -86,6 +90,11 @@ export const FORM_FIELDS = {
   HEATING: 'heating',
   TARGET_TEMPERATURE: 'target_temperature',
   HUMIDIFICATION: 'humidification',
+  TILT: 'tilt',
+  FOCUS: 'focus',
+  AUTO_HUMIDITY: 'auto_humidity',
+  TARGET_HUMIDITY: 'target_humidity',
+  WATER_HARDNESS: 'water_hardness',
 };
 
 // The sleep timer list, in minutes: quarter hours, then hours, up to the
@@ -189,6 +198,19 @@ const OSCILLATION_LABEL = {
   fr: 'Oscillation',
   de: 'Oszillation',
   es: 'Oscilación',
+};
+const TILT_LABEL = { en: 'Tilt', fr: 'Inclinaison', de: 'Neigung', es: 'Inclinación' };
+const BREEZE = { en: 'Breeze', fr: 'Brise', de: 'Brise', es: 'Brisa' };
+const AIRFLOW_LABEL = { en: 'Airflow', fr: "Flux d'air", de: 'Luftstrom', es: 'Flujo de aire' };
+const FRONT = { en: 'Front', fr: 'Avant', de: 'Vorne', es: 'Delante' };
+const BACK = { en: 'Back', fr: 'Arrière', de: 'Hinten', es: 'Atrás' };
+const FOCUSED = { en: 'Focused', fr: 'Concentré', de: 'Gebündelt', es: 'Concentrado' };
+const DIFFUSED = { en: 'Diffused', fr: 'Diffus', de: 'Verteilt', es: 'Difuso' };
+const HUMIDIFICATION_LABEL = {
+  en: 'Humidification',
+  fr: 'Humidification',
+  de: 'Befeuchtung',
+  es: 'Humidificación',
 };
 const SLEEP_TIMER_LABEL = {
   en: 'Sleep timer',
@@ -390,39 +412,56 @@ function switchItem(label, icon, value, onValues, offValues) {
 }
 
 /**
- * The settings of the device: oscillation (and its width), airflow, heating
- * or humidification, then the night mode while it is on.
+ * The settings of the device: oscillation (and its width) or tilt, airflow or
+ * jet focus, heating or humidification, then the night mode while it is on.
  */
 function settingItems(model, state) {
   const items = [];
-  const oscillation = switchItem(
-    { en: 'Oscillation', fr: 'Oscillation', de: 'Oszillation', es: 'Oscilación' },
-    'refresh-cw',
-    state.oson,
-    ['ON', 'OION'],
-    ['OFF', 'OIOF'],
-  );
-  const angle = model.angles ? oscillationAngleOf(state) : null;
-  if (oscillation.length > 0 && oscillation[0].color === ON.color && angle !== null) {
-    oscillation[0] = {
-      ...oscillation[0],
-      value: {
-        en: `On · ${angle}°`,
-        fr: `Activé · ${angle}°`,
-        de: `Ein · ${angle}°`,
-        es: `Activado · ${angle}°`,
-      },
-    };
+  if (model.oscillation) {
+    const oscillation = switchItem(
+      OSCILLATION_LABEL,
+      'refresh-cw',
+      state.oson,
+      ['ON', 'OION'],
+      ['OFF', 'OIOF'],
+    );
+    const angle = model.angles ? oscillationAngleOf(state) : null;
+    if (oscillation.length > 0 && oscillation[0].color === ON.color && angle !== null) {
+      oscillation[0] = {
+        ...oscillation[0],
+        value: {
+          en: `On · ${angle}°`,
+          fr: `Activé · ${angle}°`,
+          de: `Ein · ${angle}°`,
+          es: `Activado · ${angle}°`,
+        },
+      };
+    }
+    items.push(...oscillation);
   }
-  items.push(...oscillation);
+  const tilt = model.tilt ? tiltOf(state) : null;
+  if (tilt !== null) {
+    items.push({
+      label: TILT_LABEL,
+      icon: 'chevrons-up',
+      value: tilt === 'breeze' ? BREEZE : `${tilt}°`,
+      color: tilt === 'breeze' ? WIDGET_COLORS.PRIMARY : WIDGET_COLORS.NEUTRAL,
+    });
+  }
   if (model.airflow && (state.fdir === 'ON' || state.fdir === 'OFF')) {
     items.push({
-      label: { en: 'Airflow', fr: "Flux d'air", de: 'Luftstrom', es: 'Flujo de aire' },
+      label: AIRFLOW_LABEL,
       icon: 'repeat',
-      value:
-        state.fdir === 'ON'
-          ? { en: 'Front', fr: 'Avant', de: 'Vorne', es: 'Delante' }
-          : { en: 'Back', fr: 'Arrière', de: 'Hinten', es: 'Atrás' },
+      value: state.fdir === 'ON' ? FRONT : BACK,
+      color: WIDGET_COLORS.NEUTRAL,
+    });
+  }
+  // The Hot+Cool Link has no front / back: its airflow is the jet focus.
+  if (model.focus && (state.ffoc === 'ON' || state.ffoc === 'OFF')) {
+    items.push({
+      label: AIRFLOW_LABEL,
+      icon: 'repeat',
+      value: state.ffoc === 'ON' ? FOCUSED : DIFFUSED,
       color: WIDGET_COLORS.NEUTRAL,
     });
   }
@@ -441,15 +480,25 @@ function settingItems(model, state) {
     items.push(...heating);
   }
   if (model.humidifier) {
-    items.push(
-      ...switchItem(
-        { en: 'Humidification', fr: 'Humidification', de: 'Befeuchtung', es: 'Humidificación' },
-        'droplet',
-        state.hume,
-        ['HUMD'],
-        ['OFF'],
-      ),
+    const humidification = switchItem(
+      HUMIDIFICATION_LABEL,
+      'droplet',
+      state.hume,
+      ['HUMD'],
+      ['OFF'],
     );
+    // While it humidifies: the automatic target, or the one chosen.
+    if (humidification.length > 0 && state.hume === 'HUMD') {
+      const target = readNumber(state.haut === 'ON' ? state.rect : state.humt);
+      let value = target === null ? null : `${target} %`;
+      if (state.haut === 'ON') {
+        value = value === null ? same('Auto') : same(`Auto · ${value}`);
+      }
+      if (value !== null) {
+        humidification[0] = { ...humidification[0], value };
+      }
+    }
+    items.push(...humidification);
   }
   // Off is the usual: the row only says when the night mode is on.
   if (state.nmod === 'ON') {
@@ -669,6 +718,13 @@ function oscillationChoice(model, state) {
   return (model.angles ? oscillationAngleOf(state) : null) ?? 'on';
 }
 
+function focusChoice(state) {
+  if (state.ffoc === 'ON') {
+    return 'focused';
+  }
+  return state.ffoc === 'OFF' ? 'diffused' : null;
+}
+
 function airflowChoice(state) {
   if (state.fdir === 'ON') {
     return 'front';
@@ -678,7 +734,10 @@ function airflowChoice(state) {
 
 // --- the forms ------------------------------------------------------------------
 
-/** Speed, oscillation (and width), airflow and sleep timer: 4 fields at most. */
+/**
+ * Speed, oscillation (and width) or tilt, airflow or jet focus, and sleep
+ * timer: 4 fields at most.
+ */
 function ventilationFields(model, state, left) {
   const fields = [
     withDefault(
@@ -699,7 +758,26 @@ function ventilationFields(model, state, left) {
   ];
 
   const oscillation = oscillationChoice(model, state);
-  if (model.angles) {
+  if (!model.oscillation) {
+    // The Big+Quiet tilts instead.
+    if (model.tilt) {
+      fields.push(
+        withDefault(
+          {
+            key: FORM_FIELDS.TILT,
+            type: 'select',
+            display: 'radio',
+            label: TILT_LABEL,
+            options: TILTS.map((tilt) => ({
+              value: tilt,
+              label: tilt === 'breeze' ? BREEZE : same(`${tilt}°`),
+            })),
+          },
+          tiltOf(state),
+        ),
+      );
+    }
+  } else if (model.angles) {
     fields.push(
       withDefault(
         {
@@ -735,13 +813,30 @@ function ventilationFields(model, state, left) {
           key: FORM_FIELDS.AIRFLOW,
           type: 'select',
           display: 'radio',
-          label: { en: 'Airflow', fr: "Flux d'air", de: 'Luftstrom', es: 'Flujo de aire' },
+          label: AIRFLOW_LABEL,
           options: [
-            { value: 'front', label: { en: 'Front', fr: 'Avant', de: 'Vorne', es: 'Delante' } },
-            { value: 'back', label: { en: 'Back', fr: 'Arrière', de: 'Hinten', es: 'Atrás' } },
+            { value: 'front', label: FRONT },
+            { value: 'back', label: BACK },
           ],
         },
         airflowChoice(state),
+      ),
+    );
+  }
+  if (model.focus) {
+    fields.push(
+      withDefault(
+        {
+          key: FORM_FIELDS.FOCUS,
+          type: 'select',
+          display: 'radio',
+          label: AIRFLOW_LABEL,
+          options: [
+            { value: 'focused', label: FOCUSED },
+            { value: 'diffused', label: DIFFUSED },
+          ],
+        },
+        focusChoice(state),
       ),
     );
   }
@@ -779,13 +874,6 @@ function ventilationFields(model, state, left) {
 }
 
 const HEATING_LABEL = { en: 'Heating', fr: 'Chauffage', de: 'Heizung', es: 'Calefacción' };
-const HUMIDIFICATION_LABEL = {
-  en: 'Humidification',
-  fr: 'Humidification',
-  de: 'Befeuchtung',
-  es: 'Humidificación',
-};
-
 /** Hot+Cool: heating on/off and the target temperature. */
 function heatingButton(state, device) {
   const target = kelvinTenthsToCelsius(state.hmax);
@@ -810,13 +898,75 @@ function heatingButton(state, device) {
   ]);
 }
 
-/** Humidify+Cool: humidification on/off. */
+const WATER_HARDNESS_OPTIONS = [
+  { value: 'soft', label: { en: 'Soft', fr: 'Douce', de: 'Weich', es: 'Blanda' } },
+  { value: 'medium', label: { en: 'Medium', fr: 'Moyenne', de: 'Mittel', es: 'Media' } },
+  { value: 'hard', label: { en: 'Hard', fr: 'Dure', de: 'Hart', es: 'Dura' } },
+];
+
+/**
+ * Humidify+Cool: humidification on/off, the automatic humidity, the target
+ * (the Dyson app's, or the one set elsewhere, kept as is) and the water
+ * hardness.
+ */
 function humidificationButton(state, device) {
   const on = state.hume === 'HUMD' ? true : state.hume === 'OFF' ? false : null;
+  const auto = state.haut === 'ON' ? true : state.haut === 'OFF' ? false : null;
+  const target = readNumber(state.humt);
+  const targets = [...TARGET_HUMIDITIES];
+  if (target !== null && target >= 30 && target <= 70 && !targets.includes(target)) {
+    targets.push(target);
+    targets.sort((a, b) => a - b);
+  }
   return formButton(device, WIDGET_ACTIONS.HUMIDIFICATION, HUMIDIFICATION_LABEL, 'droplet', on, [
     withDefault(
       { key: FORM_FIELDS.HUMIDIFICATION, type: 'boolean', label: HUMIDIFICATION_LABEL },
       on,
+    ),
+    withDefault(
+      {
+        key: FORM_FIELDS.AUTO_HUMIDITY,
+        type: 'boolean',
+        label: {
+          en: 'Auto humidity',
+          fr: 'Humidité auto',
+          de: 'Automatische Feuchte',
+          es: 'Humedad automática',
+        },
+      },
+      auto,
+    ),
+    withDefault(
+      {
+        key: FORM_FIELDS.TARGET_HUMIDITY,
+        type: 'select',
+        label: {
+          en: 'Target humidity (manual)',
+          fr: 'Humidité cible (manuel)',
+          de: 'Zielfeuchte (manuell)',
+          es: 'Humedad objetivo (manual)',
+        },
+        options: targets.map((humidity) => ({
+          value: String(humidity),
+          label: same(`${humidity} %`),
+        })),
+      },
+      targets.includes(target) ? String(target) : null,
+    ),
+    withDefault(
+      {
+        key: FORM_FIELDS.WATER_HARDNESS,
+        type: 'select',
+        display: 'radio',
+        label: {
+          en: 'Water hardness',
+          fr: "Dureté de l'eau",
+          de: 'Wasserhärte',
+          es: 'Dureza del agua',
+        },
+        options: WATER_HARDNESS_OPTIONS,
+      },
+      waterHardnessOf(state),
     ),
   ]);
 }
@@ -1054,7 +1204,7 @@ export function ventilationCommand(model, state, values) {
     }
   }
 
-  const oscillation = values[FORM_FIELDS.OSCILLATION];
+  const oscillation = model.oscillation ? values[FORM_FIELDS.OSCILLATION] : undefined;
   const shown = oscillationChoice(model, state);
   if (typeof oscillation === 'boolean') {
     if (oscillation !== (shown !== null && shown !== 'off')) {
@@ -1065,6 +1215,18 @@ export function ventilationCommand(model, state, values) {
       merge(FEATURES.OSCILLATION, oscillation === 'on' ? 1 : 0);
     } else if (model.angles && OSCILLATION_ANGLES.includes(Number(oscillation))) {
       merge(FEATURES.OSCILLATION_ANGLE, Number(oscillation));
+    }
+  }
+
+  const tilt = values[FORM_FIELDS.TILT];
+  if (model.tilt && TILTS.includes(tilt) && tilt !== tiltOf(state)) {
+    merge(FEATURES.TILT, tilt);
+  }
+
+  const focus = values[FORM_FIELDS.FOCUS];
+  if (model.focus && (focus === 'focused' || focus === 'diffused')) {
+    if (focus !== focusChoice(state)) {
+      merge(FEATURES.FOCUS, focus === 'focused' ? 1 : 0);
     }
   }
 
@@ -1112,17 +1274,43 @@ export function heatingCommand(model, state, values) {
   return data;
 }
 
-/** The STATE-SET of the humidification form (Humidify+Cool). */
+/**
+ * The STATE-SET of the humidification form (Humidify+Cool). A target chosen
+ * with the automatic humidity left on is the manual target the device keeps
+ * for later; a target chosen while turning the automatic humidity off is the
+ * one it aims for now.
+ */
 export function humidificationCommand(model, state, values) {
-  const humidification = values[FORM_FIELDS.HUMIDIFICATION];
-  if (
-    !model.humidifier ||
-    typeof humidification !== 'boolean' ||
-    humidification === (state.hume === 'HUMD')
-  ) {
-    return {};
+  const data = {};
+  if (!model.humidifier) {
+    return data;
   }
-  return commandFor(model, FEATURES.HUMIDIFICATION, humidification ? 1 : 0, state);
+  const merge = (key, value) => Object.assign(data, commandFor(model, key, value, state));
+  const humidification = values[FORM_FIELDS.HUMIDIFICATION];
+  if (typeof humidification === 'boolean' && humidification !== (state.hume === 'HUMD')) {
+    merge(FEATURES.HUMIDIFICATION, humidification ? 1 : 0);
+  }
+  const target = values[FORM_FIELDS.TARGET_HUMIDITY];
+  if (
+    target !== undefined &&
+    Number(target) >= 30 &&
+    Number(target) <= 70 &&
+    Number(target) !== readNumber(state.humt)
+  ) {
+    const humt = commandFor(model, FEATURES.TARGET_HUMIDITY, Number(target), state).humt;
+    Object.assign(data, { humt });
+  }
+  const auto = values[FORM_FIELDS.AUTO_HUMIDITY];
+  if (typeof auto === 'boolean' && auto !== (state.haut === 'ON')) {
+    merge(FEATURES.AUTO_HUMIDITY, auto ? 1 : 0);
+  }
+  const hardness = values[FORM_FIELDS.WATER_HARDNESS];
+  if (hardness !== undefined && hardness !== waterHardnessOf(state)) {
+    if (['soft', 'medium', 'hard'].includes(hardness)) {
+      merge(FEATURES.WATER_HARDNESS, hardness);
+    }
+  }
+  return data;
 }
 
 /** Form action key -> its STATE-SET. */
