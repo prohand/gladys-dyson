@@ -20,6 +20,20 @@ becomes the notes of the version's GitHub Release.
   sleep timer); night mode. A form only sends what was changed, in one order.
   The widgets already on a dashboard switch by themselves. The "Dyson air
   quality" widget does not change.
+- The "Auto mode" button of the "Dyson controls" widget turns the device on
+  in auto, like choosing auto or a speed in the ventilation form. It is
+  filled only while the device runs in auto, and the speed list of the form
+  shows none while the device is off. The docs no longer say that choosing a
+  speed turns the device on "like the remote": on the Dyson remote, only the
+  power button does.
+- The "Apply Dyson settings" scene action turns the device on when its mode
+  is Auto, as it already did for a speed. It used to set the auto mode of an
+  off device without turning it on.
+- The "Auto mode" switch of a device turns the device on in auto, and it is
+  on only while the device runs in auto. It used to stay on while the device
+  was off with its auto mode kept, so it could not turn the device on: a
+  scene that checks this switch now sees it go off when the device is turned
+  off. Link models already worked this way.
 
 ## [1.8.4] - 2026-11-17
 

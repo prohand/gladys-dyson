@@ -14,11 +14,18 @@ test('settings are merged into one order, empty fields left as they are', () => 
     nmod: 'ON',
   });
   assert.deepEqual(settingsCommand(PURE, { mode: 'auto', speed: 4, oscillation: 'off' }), {
+    fpwr: 'ON',
     auto: 'ON',
     oson: 'OFF',
   });
   assert.deepEqual(settingsCommand(PURE, { mode: 'manual', speed: '' }), { auto: 'OFF' });
   assert.equal(settingsCommand(PURE, { power: '', speed: null }), null);
+});
+
+test('auto turns the device on, like a speed does', () => {
+  assert.deepEqual(settingsCommand(PURE, { speed: 4 }), { fpwr: 'ON', auto: 'OFF', fnsp: '0004' });
+  assert.deepEqual(settingsCommand(PURE, { mode: 'auto' }), { fpwr: 'ON', auto: 'ON' });
+  assert.deepEqual(settingsCommand(LINK, { mode: 'auto' }), { fmod: 'AUTO' });
 });
 
 test('off is off, whatever else is asked', () => {

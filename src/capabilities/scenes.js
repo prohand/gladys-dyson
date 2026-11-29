@@ -44,6 +44,7 @@ export function settingsCommand(model, fields, current = {}) {
   if (fields.power === 'on') {
     merge(FEATURES.POWER, 1);
   }
+  // Auto turns the device on, like a speed does (commandFor).
   if (fields.mode === 'auto') {
     merge(FEATURES.AUTO, 1);
   } else if (isSet(fields.speed) && Number.isFinite(Number(fields.speed))) {

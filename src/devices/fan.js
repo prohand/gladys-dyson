@@ -390,6 +390,15 @@ export function featureKeyOf(gladys, serial, featureExternalId) {
 
 const onOff = (value) => (value === 'ON' ? 1 : value === 'OFF' ? 0 : null);
 
+/** 1 while a pure-dialect device runs in auto (an unknown power counts as on, as in fanModeOf). */
+function runningInAuto(state) {
+  const auto = onOff(state.auto);
+  if (auto === null) {
+    return null;
+  }
+  return auto === 1 && state.fpwr !== 'OFF' ? 1 : 0;
+}
+
 /**
  * The Gladys fan mode of a product state.
  * @param {object} model
@@ -492,7 +501,12 @@ export function statesFromProductState(model, values, state = values) {
     add(FEATURES.FILTER, readNumber(values.filf));
   } else {
     add(FEATURES.POWER, onOff(values.fpwr));
-    add(FEATURES.AUTO, onOff(values.auto));
+    // On only while the device runs in auto, like the Link dialect and the
+    // mode list: an off device keeps its auto flag, and a switch left on
+    // could not be used to turn it on in auto.
+    if (values.fpwr !== undefined || values.auto !== undefined) {
+      add(FEATURES.AUTO, runningInAuto(state));
+    }
     add(FEATURES.HEPA_FILTER, readNumber(values.hflr));
     add(FEATURES.CARBON_FILTER, readNumber(values.cflr));
   }
@@ -593,15 +607,19 @@ export function commandFor(model, key, value, current = {}) {
     case FEATURES.POWER:
       return link ? { fmod: on ? 'FAN' : 'OFF' } : { fpwr: on ? 'ON' : 'OFF' };
     case FEATURES.AUTO:
-      return link ? { fmod: on ? 'AUTO' : 'FAN' } : { auto: on ? 'ON' : 'OFF' };
+      // Auto turns the device on, as a speed does: the auto flag alone leaves
+      // an off pure-dialect device off. Leaving auto keeps the power as is.
+      if (link) {
+        return { fmod: on ? 'AUTO' : 'FAN' };
+      }
+      return on ? { fpwr: 'ON', auto: 'ON' } : { auto: 'OFF' };
     case FEATURES.FAN_MODE: {
       const mode = Math.round(Number(value));
       if (mode === FAN_MODES.OFF) {
         return commandFor(model, FEATURES.POWER, 0, current);
       }
       if (mode === FAN_MODES.AUTO) {
-        // From off too: the list says "auto", so the device runs.
-        return link ? { fmod: 'AUTO' } : { fpwr: 'ON', auto: 'ON' };
+        return commandFor(model, FEATURES.AUTO, 1, current);
       }
       if (MODE_SPEEDS[mode] !== undefined) {
         return commandFor(model, FEATURES.SPEED, MODE_SPEEDS[mode], current);
