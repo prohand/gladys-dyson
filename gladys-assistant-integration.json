@@ -841,10 +841,10 @@
         "es": "Mandos Dyson"
       },
       "description": {
-        "en": "A Dyson remote: fan, device drawing, settings, and on/off, speed, settings or sleep timer buttons.",
-        "fr": "Télécommande Dyson : ventilateur, dessin de l'appareil, réglages et boutons au choix.",
-        "de": "Dyson-Fernbedienung: Ventilator, Gerätezeichnung, Einstellungen und Schaltflächen nach Wahl.",
-        "es": "Mando a distancia Dyson: ventilador, dibujo del aparato, ajustes y botones a elegir."
+        "en": "A Dyson remote: fan, sleep timer, device drawing, settings, and every control in four buttons.",
+        "fr": "Télécommande Dyson : ventilateur, minuterie, dessin, réglages et toutes les commandes en 4 boutons.",
+        "de": "Dyson-Fernbedienung: Ventilator, Timer, Zeichnung, Einstellungen, alle Befehle in vier Tasten.",
+        "es": "Mando Dyson: ventilador, temporizador, dibujo, ajustes y todos los mandos en cuatro botones."
       },
       "icon": "sliders",
       "settings": [
@@ -859,47 +859,6 @@
             "es": "Dispositivo"
           },
           "required": true
-        },
-        {
-          "key": "buttons",
-          "type": "select",
-          "label": {
-            "en": "Buttons",
-            "fr": "Boutons",
-            "de": "Schaltflächen",
-            "es": "Botones"
-          },
-          "options": [
-            {
-              "value": "speed",
-              "label": {
-                "en": "On/off, auto, speed - and +",
-                "fr": "Marche, auto, vitesse - et +",
-                "de": "Ein/Aus, Auto, Geschwindigkeit - und +",
-                "es": "Encendido, auto, velocidad - y +"
-              }
-            },
-            {
-              "value": "settings",
-              "label": {
-                "en": "On/off, oscillation, night mode, airflow",
-                "fr": "Marche, oscillation, mode nuit, flux d'air",
-                "de": "Ein/Aus, Oszillation, Nachtmodus, Luftstrom",
-                "es": "Encendido, oscilación, modo nocturno, flujo de aire"
-              }
-            },
-            {
-              "value": "night",
-              "label": {
-                "en": "On/off, night mode, sleep timer",
-                "fr": "Marche, mode nuit, minuterie",
-                "de": "Ein/Aus, Nachtmodus, Ausschalt-Timer",
-                "es": "Encendido, modo nocturno, temporizador de apagado"
-              }
-            }
-          ],
-          "required": false,
-          "default": "speed"
         },
         {
           "key": "picture",

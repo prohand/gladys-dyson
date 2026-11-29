@@ -163,40 +163,41 @@ Each widget shows one device, chosen in its settings.
 Dyson gives no single AQI number: the overall level is computed from the four
 pollutants.
 
-**Dyson controls**:
+**Dyson controls**: the whole remote in one widget.
 
-- one tile: the fan (off, auto, or a live speed gauge). The air readings are
-  in the air quality widget;
+- two tiles: the fan (off in grey, auto, or a live speed gauge) and the sleep
+  timer (**Inactive** in grey, or the time left, counting down every minute).
+  The air readings are in the air quality widget;
 - a drawing of the device (tower, Hot+Cool, desk fan, humidifier or
   Big+Quiet), with air lines while the fan runs. Dyson photos cannot be
   shipped and the account gives none: these are drawings. The **Show the
   device drawing** setting hides it;
-- the status: oscillation (with its angle), night mode, airflow, heating,
-  connection, sleep timer. With the oscillation buttons, the
-  oscillation and night mode rows are left out: the buttons show them;
-- up to four buttons, chosen in the widget's **Buttons** setting:
-  - **On/off, auto, speed - and +** (default): turn on / off, auto mode (or
-    back to manual), speed - and speed +. Speed - and + only show while the
-    device is on and in manual mode: off, you only see **Turn on** and
-    **Auto mode**; in auto, **Turn off** and **Manual mode**. At the lowest
-    speed (1), speed - is hidden; at the highest (10), speed + is hidden;
-  - **On/off, oscillation, night mode, airflow**: a setting that is on is a
-    filled button, a click switches it. On the models that blow one way, the
-    auto mode takes the place of the airflow;
-  - **On/off, night mode, sleep timer**: the bedtime remote. **Sleep timer**
-    opens a small form in the widget asking the minutes (0 to 540, 0 cancels
-    the timer), pre-filled with the timer that runs, or 60; it is a filled
-    button while a timer runs. It sets the same timer as the **Set the sleep
-    timer** scene action.
+- the status: temperature, humidity, oscillation (with its angle), airflow,
+  heating (with its target) or humidification, the night mode while it is
+  on, and the connection last;
+- four buttons:
+  - **Turn on** / **Turn off**;
+  - **Heating** on the Hot+Cool, **Humidification** on the Humidify+Cool: a
+    small form in the widget (heating and target temperature;
+    humidification). The button is filled while the device heats or
+    humidifies. On the other models, **Auto mode**, in one click;
+  - **Ventilation**: a form with the speed (auto, or 1 to 10), the
+    oscillation (off, or 45°, 90°, 180°, 350° on the towers; on / off on the
+    other models), the airflow (front / back, on the models that have it) and
+    the sleep timer (off, 15 min to 9 h; while a timer runs, **Running**
+    keeps it);
+  - **Night mode**, in one click, filled while it is on.
 
-After a click, the widget updates as soon as the device answered. To get
-several button sets, add the widget several times.
+A form opens filled with the device's settings; **Send** only sends what you
+changed, in one order. Choosing a speed or auto turns the device on, like the
+remote; choosing a width starts the oscillation. After a click, the widget
+updates as soon as the device answered.
 
-Gladys allows four buttons per widget. To control everything in one place
-(mode list, speed slider, oscillation, night mode, airflow), also add the
-device to a "Devices" box of your dashboard. The control panel that opens
-from a light in that box is drawn by Gladys for lights only: an integration
-cannot add one for a fan.
+The widget no longer has a **Buttons** setting: every control is in it. A
+widget added with an earlier version shows the new remote by itself.
+
+The mode list and the speed slider are also in a "Devices" box of your
+dashboard.
 
 ## Settings
 

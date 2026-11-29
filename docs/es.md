@@ -175,45 +175,44 @@ Cada widget muestra un dispositivo, elegido en su configuración.
 Dyson no da un único valor AQI: el nivel global se calcula a partir de los
 cuatro contaminantes.
 
-**Mandos Dyson**:
+**Mandos Dyson**: todo el mando a distancia en un solo widget.
 
-- un mosaico: el ventilador (apagado, auto o un indicador de velocidad en
-  directo). Las lecturas del aire están en el widget de calidad del aire;
+- dos mosaicos: el ventilador (apagado en gris, auto o un indicador de
+  velocidad en directo) y el temporizador de apagado (**Inactivo** en gris, o
+  el tiempo restante, que descuenta cada minuto). Las lecturas del aire están
+  en el widget de calidad del aire;
 - un dibujo del dispositivo (torre, Hot+Cool, ventilador de mesa,
   humidificador o Big+Quiet), con líneas de aire mientras el ventilador
   funciona. Las fotos de Dyson no se pueden distribuir y la cuenta no
   proporciona ninguna: son dibujos. El ajuste **Mostrar el dibujo del
   dispositivo** lo oculta;
-- el estado: oscilación (con su ángulo), modo nocturno, flujo de aire,
-  calefacción, conexión, temporizador de apagado. Con los botones de
-  oscilación, se omiten las filas de oscilación y modo nocturno: los botones ya
-  las muestran;
-- hasta cuatro botones, elegidos en el ajuste **Botones** del widget:
-  - **Encendido, auto, velocidad - y +** (por defecto): encender / apagar,
-    modo automático (o volver a manual), velocidad - y velocidad +. Velocidad -
-    y + solo aparecen mientras el dispositivo está encendido y en modo manual:
-    apagado, solo ve **Encender** y **Modo automático**; en automático,
-    **Apagar** y **Modo manual**. En la velocidad más baja (1), velocidad - se
-    oculta; en la más alta (10), velocidad + se oculta;
-  - **Encendido, oscilación, modo nocturno, flujo de aire**: un ajuste activado
-    es un botón relleno, un clic lo cambia. En los modelos que soplan en un solo
-    sentido, el modo automático ocupa el lugar del flujo de aire;
-  - **Encendido, modo nocturno, temporizador de apagado**: el mando para la
-    hora de dormir. **Temporizador de apagado** abre un pequeño formulario en
-    el widget que pide los minutos (0 a 540, 0 cancela el temporizador),
-    rellenado con el temporizador en curso, o 60; es un botón relleno mientras
-    hay un temporizador en marcha. Ajusta el mismo temporizador que la acción
-    de escena **Ajustar el temporizador de apagado**.
+- el estado: temperatura, humedad, oscilación (con su ángulo), flujo de aire,
+  calefacción (con su temperatura objetivo) o humidificación, el modo
+  nocturno mientras está activado y, al final, la conexión;
+- cuatro botones:
+  - **Encender** / **Apagar**;
+  - **Calefacción** en los Hot+Cool, **Humidificación** en los
+    Humidify+Cool: un pequeño formulario en el widget (calefacción y
+    temperatura objetivo; humidificación). El botón está relleno mientras el
+    dispositivo calienta o humidifica. En los demás modelos, **Modo
+    automático**, con un clic;
+  - **Ventilación**: un formulario con la velocidad (auto, o 1 a 10), la
+    oscilación (desactivada, o 45°, 90°, 180°, 350° en las torres; activada /
+    desactivada en los demás modelos), el flujo de aire (delante / atrás, en
+    los modelos que lo tienen) y el temporizador (apagado, de 15 min a 9 h;
+    mientras funciona uno, **En curso** lo conserva);
+  - **Modo nocturno**, con un clic, relleno mientras está activado.
 
-Tras un clic, el widget se actualiza en cuanto el dispositivo ha respondido.
-Para tener varios conjuntos de botones, añada el widget varias veces.
+Un formulario se abre con los ajustes del dispositivo; **Enviar** solo envía
+lo que ha cambiado, en una sola orden. Elegir una velocidad o auto enciende
+el dispositivo, como el mando; elegir una amplitud inicia la oscilación. Tras
+un clic, el widget se actualiza en cuanto el dispositivo ha respondido.
 
-Gladys permite cuatro botones por widget. Para controlarlo todo en un solo
-lugar (lista de modos, control deslizante de velocidad, oscilación, modo
-nocturno, flujo de aire), añada también el dispositivo a una caja
-«Dispositivos» de su panel. El panel de control que se abre desde una luz en
-esa caja lo dibuja Gladys solo para las luces: una integración no puede añadir
-uno para un ventilador.
+El widget ya no tiene el ajuste **Botones**: todos los mandos están en él. Un
+widget añadido con una versión anterior muestra el nuevo mando por sí solo.
+
+La lista de modos y el control deslizante de velocidad también están en una
+caja «Dispositivos» de su panel.
 
 ## Ajustes
 

@@ -10,6 +10,17 @@ becomes the notes of the version's GitHub Release.
 
 ## [Unreleased]
 
+### Changed
+
+- The "Dyson controls" widget is now the whole remote, with no button set to
+  choose: a sleep timer tile (inactive, or a countdown) next to the fan, the
+  temperature and humidity, and four buttons. On/off; heating (with its
+  target) or humidification in a form, or the auto mode on the models that
+  only blow; ventilation in a form (speed, oscillation and its width, airflow,
+  sleep timer); night mode. A form only sends what was changed, in one order.
+  The widgets already on a dashboard switch by themselves. The "Dyson air
+  quality" widget does not change.
+
 ## [1.8.4] - 2026-11-17
 
 ### Changed

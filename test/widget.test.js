@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { validateWidgetContent, validateWidgetImage } from '@gladysassistant/integration-sdk';
 import {
-  BUTTON_SETS,
+  FORM_FIELDS,
   NUDGE_MIN_INTERVAL_MS,
   PICTURE_KEYS,
   SLEEP_TIMER_FIELD,
@@ -10,7 +10,11 @@ import {
   buildAirContent,
   buildControlsContent,
   createWidgetNudger,
+  durationText,
   handleWidgetAction,
+  heatingCommand,
+  humidificationCommand,
+  ventilationCommand,
   widgetImage,
 } from '../src/capabilities/widget.js';
 import { describeModel } from '../src/dyson/models.js';
@@ -36,7 +40,15 @@ const PURE_INFO = {
     sltm: '0030',
   },
   level: 'poor',
-  readings: { pm25: 40, pm10: 20, voc: 1, no2: 7, formaldehyde: 0.02 },
+  readings: {
+    pm25: 40,
+    pm10: 20,
+    voc: 1,
+    no2: 7,
+    formaldehyde: 0.02,
+    temperature: 21.5,
+    humidity: 45,
+  },
   levels: { pm25: 'fair', pm10: 'good', voc: 'good', no2: 'poor' },
   features: Object.fromEntries(
     [
@@ -105,38 +117,6 @@ test('air widget of a 2018+ device: six live tiles coloured by level — rendere
   );
 });
 
-test('controls widget of a 2018+ device: the fan tile, settings, four buttons, no air reading', () => {
-  const content = buildControlsContent(dysonWith(PURE_INFO), { settings: { device: ID } });
-
-  assert.deepEqual(validateWidgetContent(content), []);
-  assert.equal(content.components.length, 7, 'fan tile, picture, status list, four buttons');
-  assert.equal(byType(content, 'gauge')[0].device_feature, feature('speed'));
-  assert.deepEqual(byType(content, 'value'), [], 'no air quality nor PM2.5: controls only');
-  const items = byType(content, 'status')[0].items;
-  assert.deepEqual(
-    items.map((item) => [item.label.en, item.value]),
-    [
-      ['Oscillation', { en: 'On', fr: 'Activé', de: 'Ein', es: 'Activado' }],
-      ['Night mode', { en: 'Off', fr: 'Désactivé', de: 'Aus', es: 'Desactivado' }],
-      ['Airflow', { en: 'Back', fr: 'Arrière', de: 'Hinten', es: 'Atrás' }],
-      ['Heating', '21.9 °C'],
-      ['Connection', { en: 'Local', fr: 'Locale', de: 'Lokal', es: 'Local' }],
-      ['Sleep timer', '30 min'],
-    ],
-    'the filters are in the air widget',
-  );
-  assert.deepEqual(
-    byType(content, 'button').map((b) => [b.action.key, b.action.params]),
-    [
-      ['power', { device: ID, value: 0 }],
-      ['auto', { device: ID, value: 1 }],
-      ['speed_down', { device: ID }],
-      ['speed_up', { device: ID }],
-    ],
-    'actions: the core refetches the widget once the device answered',
-  );
-});
-
 test('controls widget: a drawing of the product, air lines while the fan runs', () => {
   const pictureOf = (info, settings = {}) =>
     byType(
@@ -176,31 +156,6 @@ test('the pictures: every key served, as the core accepts it; nothing else', asy
   await assert.rejects(widgetImage('cleaning-map'), /Unknown widget image/);
 });
 
-test('controls widget: the fan tile says off or auto, where the speed is the last manual one', () => {
-  const tilesAt = (productState, level = null) =>
-    buildControlsContent(dysonWith({ ...PURE_INFO, productState, level }), {
-      settings: { device: ID },
-    }).components.filter((c) => c.type === 'value' || c.type === 'gauge');
-
-  const off = tilesAt({ fpwr: 'OFF', auto: 'OFF', fnsp: '0003' });
-  assert.deepEqual(off[0], {
-    type: 'value',
-    label: { en: 'Fan', fr: 'Ventilateur', de: 'Ventilator', es: 'Ventilador' },
-    icon: 'power',
-    value: { en: 'Off', fr: 'Éteint', de: 'Aus', es: 'Apagado' },
-    color: 'neutral',
-  });
-  assert.equal(off.length, 1, 'the fan tile only');
-  assert.equal(tilesAt({ fpwr: 'ON', auto: 'ON', fnsp: 'AUTO' })[0].value, 'Auto');
-  assert.equal(tilesAt({ fpwr: 'ON', auto: 'OFF', fnsp: '0003' }, 'very_poor').length, 1);
-  for (const level of ['good', 'fair', 'poor', 'very_poor']) {
-    const content = buildControlsContent(dysonWith({ ...PURE_INFO, level }), {
-      settings: { device: ID },
-    });
-    assert.deepEqual(validateWidgetContent(content), [], level);
-  }
-});
-
 test('controls widget: the oscillation row gives the angle', () => {
   const content = buildControlsContent(
     dysonWith({
@@ -210,86 +165,13 @@ test('controls widget: the oscillation row gives the angle', () => {
     }),
     { settings: { device: ID } },
   );
-  assert.deepEqual(byType(content, 'status')[0].items[0].value, {
+  const row = byType(content, 'status')[0].items.find((item) => item.label.en === 'Oscillation');
+  assert.deepEqual(row.value, {
     en: 'On · 45°',
     fr: 'Activé · 45°',
     de: 'Ein · 45°',
     es: 'Activado · 45°',
   });
-});
-
-test('controls widget, "settings" buttons: on/off, oscillation, night mode, airflow', () => {
-  const buttonsOf = (info) =>
-    byType(
-      buildControlsContent(dysonWith(info), { settings: { device: ID, buttons: 'settings' } }),
-      'button',
-    );
-
-  const buttons = buttonsOf(PURE_INFO);
-  assert.deepEqual(validateWidgetContent({ components: buttons }), []);
-  const content = buildControlsContent(dysonWith(PURE_INFO), {
-    settings: { device: ID, buttons: 'settings' },
-  });
-  assert.deepEqual(validateWidgetContent(content), []);
-  assert.deepEqual(
-    byType(content, 'status')[0]
-      .items.map((item) => item.label.en)
-      .slice(0, 2),
-    ['Airflow', 'Heating'],
-    'the buttons show the oscillation and night mode: no row for them',
-  );
-  assert.deepEqual(
-    buttons.map((b) => [b.label.fr, b.style, b.action.key, b.action.params.value]),
-    [
-      ['Éteindre', 'secondary', 'power', 0],
-      ['Oscillation', 'primary', 'oscillation', 0],
-      ['Mode nuit', 'secondary', 'night_mode', 1],
-      ["Flux vers l'avant", 'secondary', 'airflow', 0],
-    ],
-    'a setting that is on is filled, a tap switches it',
-  );
-
-  const humidifier = buttonsOf({
-    ...PURE_INFO,
-    model: describeModel('358'),
-    productState: { fpwr: 'ON', auto: 'ON', oson: 'OFF', nmod: 'ON' },
-  });
-  assert.deepEqual(
-    humidifier.map((b) => [b.label.en, b.style, b.action.params.value]),
-    [
-      ['Turn off', 'secondary', 0],
-      ['Oscillation', 'secondary', 1],
-      ['Night mode', 'primary', 0],
-      ['Auto mode', 'primary', 0],
-    ],
-    'one-way airflow: the auto mode takes the fourth button',
-  );
-});
-
-test('controls widget: no speed step past the ends, nor while in auto', () => {
-  const buttonsAt = (productState) =>
-    byType(
-      buildControlsContent(dysonWith({ ...PURE_INFO, productState }), {
-        settings: { device: ID },
-      }),
-      'button',
-    ).map((b) => b.label.en);
-
-  assert.deepEqual(buttonsAt({ fpwr: 'ON', auto: 'OFF', fnsp: '0010' }), [
-    'Turn off',
-    'Auto mode',
-    'Speed -',
-  ]);
-  assert.deepEqual(buttonsAt({ fpwr: 'ON', auto: 'OFF', fnsp: '0001' }), [
-    'Turn off',
-    'Auto mode',
-    'Speed +',
-  ]);
-  assert.deepEqual(buttonsAt({ fpwr: 'ON', auto: 'ON', fnsp: 'AUTO' }), [
-    'Turn off',
-    'Manual mode',
-  ]);
-  assert.deepEqual(buttonsAt({ fpwr: 'OFF', fnsp: '0004' }), ['Turn on', 'Auto mode']);
 });
 
 test('a Link device that is off, through the cloud fallback', () => {
@@ -492,47 +374,6 @@ test('widget nudges: a refused nudge (socket down) never throws', () => {
   assert.doesNotThrow(() => nudger.nudge('dyson_air'));
 });
 
-// --- The "night" buttons and the sleep timer form (Gladys 5.2+) ------------------
-
-const nightButtonsOf = (productState) =>
-  buildControlsContent(dysonWith({ ...PURE_INFO, productState }), {
-    settings: { device: ID, buttons: BUTTON_SETS.NIGHT },
-  });
-
-test('controls widget, "night" buttons: on/off, night mode, the sleep timer form', () => {
-  const content = nightButtonsOf(PURE_INFO.productState);
-  assert.deepEqual(validateWidgetContent(content), []);
-  const buttons = content.components.filter((c) => c.type === 'button');
-  assert.deepEqual(
-    buttons.map((b) => [b.action.key, b.style]),
-    [
-      ['power', 'secondary'],
-      ['night_mode', 'secondary'],
-      ['sleep_timer', 'primary'],
-    ],
-  );
-  const [minutes] = buttons[2].action.fields;
-  assert.deepEqual(
-    {
-      key: minutes.key,
-      type: minutes.type,
-      min: minutes.min,
-      max: minutes.max,
-      default: minutes.default,
-    },
-    { key: SLEEP_TIMER_FIELD, type: 'number', min: 0, max: 540, default: 30 },
-    'pre-filled with the timer that runs',
-  );
-  assert.deepEqual(buttons[2].action.params, { device: ID });
-
-  const idle = nightButtonsOf({ ...PURE_INFO.productState, sltm: 'OFF', nmod: 'ON' });
-  assert.deepEqual(validateWidgetContent(idle), []);
-  const [, night, timer] = idle.components.filter((c) => c.type === 'button');
-  assert.deepEqual([night.style, night.action.params.value], ['primary', 0]);
-  assert.equal(timer.style, 'secondary');
-  assert.equal(timer.action.fields[0].default, 60, 'the scene action default');
-});
-
 test('the sleep timer form goes through the set_sleep_timer scene action', async () => {
   const sent = [];
   const dyson = {
@@ -589,6 +430,342 @@ test('a core that dropped the form gets an explanation, nothing is sent', async 
   assert.deepEqual(sent, []);
 });
 
+// --- The controls widget: one remote, every control in four buttons -----------
+
+const LOCAL = { en: 'Local', fr: 'Locale', de: 'Lokal', es: 'Local' };
+const ON = { en: 'On', fr: 'Activé', de: 'Ein', es: 'Activado' };
+const controlsOf = (info, options) =>
+  buildControlsContent(dysonWith(info), { settings: { device: ID } }, options);
+const rowsOf = (content) =>
+  byType(content, 'status')[0].items.map((item) => [item.label.en, item.value]);
+const buttonOf = (content, key) => byType(content, 'button').find((b) => b.action.key === key);
+const fieldsOf = (button) =>
+  Object.fromEntries(button.action.fields.map((field) => [field.key, field]));
+
+test('controls widget of a Hot+Cool: fan and timer tiles, the room, settings, four buttons', () => {
+  const content = controlsOf(PURE_INFO);
+
+  assert.deepEqual(validateWidgetContent(content), []);
+  assert.deepEqual(
+    content.components.map((c) => c.type),
+    ['gauge', 'value', 'image', 'status', 'button', 'button', 'button', 'button'],
+    'the whole budget: 8 components',
+  );
+  assert.equal(byType(content, 'gauge')[0].device_feature, feature('speed'));
+  assert.deepEqual(byType(content, 'value')[0], {
+    type: 'value',
+    label: { en: 'Sleep timer', fr: 'Minuterie', de: 'Ausschalt-Timer', es: 'Temporizador' },
+    icon: 'clock',
+    value: '30 min',
+    color: 'primary',
+  });
+  assert.deepEqual(
+    rowsOf(content),
+    [
+      ['Temperature', { en: '21.5 °C', fr: '21,5 °C', de: '21,5 °C', es: '21,5 °C' }],
+      ['Humidity', '45 %'],
+      ['Oscillation', ON],
+      ['Airflow', { en: 'Back', fr: 'Arrière', de: 'Hinten', es: 'Atrás' }],
+      ['Heating', { en: '21.9 °C', fr: '21,9 °C', de: '21,9 °C', es: '21,9 °C' }],
+      ['Connection', LOCAL],
+    ],
+    'no air quality, pollutant, filter nor timer row: the air widget and the tile show them',
+  );
+  assert.deepEqual(
+    byType(content, 'button').map((b) => [b.action.key, b.style, b.action.params]),
+    [
+      ['power', 'secondary', { device: ID, value: 0 }],
+      ['heating', 'primary', { device: ID }],
+      ['ventilation', 'secondary', { device: ID }],
+      ['night_mode', 'secondary', { device: ID, value: 1 }],
+    ],
+    'the heating form second, filled while it heats',
+  );
+
+  const heating = fieldsOf(buttonOf(content, 'heating'));
+  assert.deepEqual(
+    Object.values(heating).map((f) => [f.key, f.type, f.default]),
+    [
+      ['heating', 'boolean', true],
+      ['target_temperature', 'number', 22],
+    ],
+  );
+  assert.deepEqual([heating.target_temperature.min, heating.target_temperature.max], [1, 37]);
+
+  const ventilation = fieldsOf(buttonOf(content, 'ventilation'));
+  assert.deepEqual(
+    Object.values(ventilation).map((f) => [f.key, f.type, f.default]),
+    [
+      ['speed', 'select', '6'],
+      ['oscillation', 'select', 'on'],
+      ['airflow', 'select', 'back'],
+      ['sleep_timer', 'select', 'keep'],
+    ],
+    'four fields at most, pre-filled with the state',
+  );
+  assert.deepEqual(
+    ventilation.speed.options.map((o) => o.value),
+    ['auto', '1', '2', '3', '4', '5', '6', '7', '8', '9', '10'],
+  );
+  assert.deepEqual(
+    ventilation.oscillation.options.map((o) => o.value),
+    ['off', 'on', '45', '90', '180', '350'],
+    'a width set elsewhere: an "on" entry keeps it',
+  );
+  assert.deepEqual(ventilation.sleep_timer.options[0].label.fr, 'En cours · 30 min');
+  assert.deepEqual(
+    ventilation.sleep_timer.options.map((o) => o.value),
+    [
+      'keep',
+      'off',
+      '15',
+      '30',
+      '45',
+      '60',
+      '90',
+      '120',
+      '180',
+      '240',
+      '300',
+      '360',
+      '420',
+      '480',
+      '540',
+    ],
+  );
+});
+
+test('controls widget: the second button follows the model', () => {
+  // A TP04 only blows: the auto mode, in one tap.
+  const tp04 = controlsOf({
+    ...PURE_INFO,
+    model: describeModel('438'),
+    productState: { fpwr: 'ON', auto: 'ON', fnsp: 'AUTO', oson: 'OFF', fdir: 'ON', nmod: 'ON' },
+  });
+  assert.deepEqual(validateWidgetContent(tp04), []);
+  assert.deepEqual(
+    byType(tp04, 'button').map((b) => [b.action.key, b.style, b.action.params.value]),
+    [
+      ['power', 'secondary', 0],
+      ['auto', 'primary', 0],
+      ['ventilation', 'secondary', undefined],
+      ['night_mode', 'primary', 0],
+    ],
+    'a switch that is on is filled, a tap switches it',
+  );
+  assert.deepEqual(
+    rowsOf(tp04).slice(-2),
+    [
+      ['Night mode', ON],
+      ['Connection', LOCAL],
+    ],
+    'the night mode, while on, just before the connection',
+  );
+  const tp04Fields = fieldsOf(buttonOf(tp04, 'ventilation'));
+  assert.deepEqual(
+    [tp04Fields.speed.default, tp04Fields.oscillation.default, tp04Fields.airflow.default],
+    ['auto', 'off', 'front'],
+  );
+  assert.deepEqual(
+    tp04Fields.oscillation.options.map((o) => o.value),
+    ['off', '45', '90', '180', '350'],
+  );
+
+  // A humidifier: the humidification form; one-way airflow, oscillation on/off.
+  const humidifier = controlsOf({
+    ...PURE_INFO,
+    model: describeModel('358'),
+    productState: { fpwr: 'ON', auto: 'OFF', fnsp: '0003', oson: 'OIOF', hume: 'OFF' },
+  });
+  assert.deepEqual(validateWidgetContent(humidifier), []);
+  const humidification = buttonOf(humidifier, 'humidification');
+  assert.equal(humidification.style, 'secondary');
+  assert.deepEqual(humidification.action.fields[0].default, false);
+  const fields = fieldsOf(buttonOf(humidifier, 'ventilation'));
+  assert.deepEqual(Object.keys(fields), ['speed', 'oscillation', 'sleep_timer']);
+  assert.deepEqual([fields.oscillation.type, fields.oscillation.default], ['boolean', false]);
+  assert.equal(fields.sleep_timer.default, 'off', 'no timer runs');
+  assert.ok(!rowsOf(humidifier).some(([label]) => label === 'Night mode'), 'off: no row');
+
+  // A Link tower: the auto mode too, no airflow.
+  const link = controlsOf({
+    ...PURE_INFO,
+    model: describeModel('475'),
+    productState: { fmod: 'FAN', fnsp: '0004', oson: 'ON' },
+  });
+  assert.deepEqual(validateWidgetContent(link), []);
+  assert.deepEqual(
+    byType(link, 'button').map((b) => b.action.key),
+    ['power', 'auto', 'ventilation', 'night_mode'],
+  );
+  assert.deepEqual(Object.keys(fieldsOf(buttonOf(link, 'ventilation'))), [
+    'speed',
+    'oscillation',
+    'sleep_timer',
+  ]);
+});
+
+test('controls widget: the fan tile says off or auto, where the speed is the last manual one', () => {
+  const tilesAt = (productState) =>
+    controlsOf({ ...PURE_INFO, productState }).components.filter(
+      (c) => c.type === 'value' || c.type === 'gauge',
+    );
+
+  const off = tilesAt({ fpwr: 'OFF', auto: 'OFF', fnsp: '0003' });
+  assert.deepEqual(off[0], {
+    type: 'value',
+    label: { en: 'Fan', fr: 'Ventilateur', de: 'Ventilator', es: 'Ventilador' },
+    icon: 'power',
+    value: { en: 'Off', fr: 'Éteint', de: 'Aus', es: 'Apagado' },
+    color: 'neutral',
+  });
+  assert.deepEqual(
+    [off[1].value, off[1].color],
+    [{ en: 'Inactive', fr: 'Inactive', de: 'Inaktiv', es: 'Inactivo' }, 'neutral'],
+    'grey when no timer runs',
+  );
+  const auto = tilesAt({ fpwr: 'ON', auto: 'ON', fnsp: 'AUTO' });
+  assert.deepEqual([auto[0].value, auto[0].color], ['Auto', 'primary']);
+  assert.equal(tilesAt({ fpwr: 'ON', auto: 'OFF', fnsp: '0003' })[0].type, 'gauge');
+});
+
+test('controls widget: the sleep timer counts down, and the widget comes back each minute', () => {
+  const t0 = 1_000_000;
+  const at = (sleepTimerEndsAt, now = t0) =>
+    controlsOf({ ...PURE_INFO, sleepTimerEndsAt }, { now: () => now });
+  const timerTile = (content) => byType(content, 'value')[0];
+
+  const running = at(t0 + 38 * 60000);
+  assert.deepEqual([timerTile(running).value, timerTile(running).color], ['38 min', 'primary']);
+  assert.equal(running.ttl_seconds, 61, 'refetched once the shown minute changes');
+
+  const long = at(t0 + 65 * 60000 - 30000);
+  assert.equal(timerTile(long).value, '1 h 05');
+  assert.equal(long.ttl_seconds, 31);
+  assert.equal(
+    fieldsOf(buttonOf(long, 'ventilation')).sleep_timer.options[0].label.en,
+    'Running · 1 h 05',
+  );
+
+  for (const ended of [at(t0 - 1), at(null)]) {
+    assert.deepEqual(validateWidgetContent(ended), []);
+    assert.equal(timerTile(ended).color, 'neutral', 'ended, or cancelled');
+    assert.equal(ended.ttl_seconds, 120);
+    const timer = fieldsOf(buttonOf(ended, 'ventilation')).sleep_timer;
+    assert.equal(timer.default, 'off');
+    assert.ok(!timer.options.some((o) => o.value === 'keep'));
+  }
+
+  assert.deepEqual([15, 59, 60, 90, 125, 540].map(durationText), [
+    '15 min',
+    '59 min',
+    '1 h',
+    '1 h 30',
+    '2 h 05',
+    '9 h',
+  ]);
+});
+
+test('the ventilation form sends only what differs from the state, in one order', () => {
+  const tp04 = describeModel('438');
+  const manual = { fpwr: 'ON', auto: 'OFF', fnsp: '0006', oson: 'OFF', fdir: 'ON', sltm: 'OFF' };
+  const asOpened = { speed: '6', oscillation: 'off', airflow: 'front', sleep_timer: 'off' };
+  const send = (values, state = manual, model = tp04) => ventilationCommand(model, state, values);
+
+  assert.deepEqual(send(asOpened), {}, 'sent as it opened: nothing');
+  assert.deepEqual(send({ ...asOpened, speed: 'auto' }), { fpwr: 'ON', auto: 'ON' });
+  assert.deepEqual(send({ ...asOpened, speed: '3' }, { ...manual, auto: 'ON', fnsp: 'AUTO' }), {
+    fpwr: 'ON',
+    auto: 'OFF',
+    fnsp: '0003',
+  });
+  assert.deepEqual(send({ ...asOpened, oscillation: '90', airflow: 'back', sleep_timer: '45' }), {
+    oson: 'ON',
+    ancp: 'CUST',
+    osal: '0135',
+    osau: '0225',
+    fdir: 'OFF',
+    sltm: '0045',
+  });
+  const oscillating = { ...manual, oson: 'ON', ancp: '0090' };
+  assert.deepEqual(send({ ...asOpened, oscillation: 'off' }, oscillating), { oson: 'OFF' });
+
+  // A running timer: kept as is, or cancelled.
+  const timed = { ...manual, sltm: '0030' };
+  assert.deepEqual(send({ ...asOpened, sleep_timer: 'keep' }, timed), {});
+  assert.deepEqual(send({ ...asOpened, sleep_timer: 'off' }, timed), { sltm: 'OFF' });
+
+  // Each dialect: Link (fmod), idle oscillation values of the 2021+ models.
+  const link = describeModel('475');
+  assert.deepEqual(send({ speed: '4' }, { fmod: 'AUTO' }, link), { fmod: 'FAN', fnsp: '0004' });
+  assert.deepEqual(send({ speed: 'auto' }, { fmod: 'FAN', fnsp: '0004' }, link), {
+    fmod: 'AUTO',
+  });
+  const humidifier = describeModel('358');
+  assert.deepEqual(send({ oscillation: true }, { oson: 'OIOF' }, humidifier), { oson: 'OION' });
+  assert.deepEqual(send({ oscillation: false }, { oson: 'OIOF' }, humidifier), {});
+
+  // What the model has not, or a value the form never offers: ignored.
+  assert.deepEqual(send({ airflow: 'back' }, manual, link), {});
+  assert.deepEqual(send({ speed: 'fast', oscillation: '33' }), {});
+  assert.deepEqual(send({}), {});
+});
+
+test('the heating and humidification forms', () => {
+  const hotCool = PURE_INFO.model;
+  const state = PURE_INFO.productState; // heating, 21.9 °C
+  assert.deepEqual(heatingCommand(hotCool, state, { heating: true, target_temperature: 22 }), {});
+  assert.deepEqual(heatingCommand(hotCool, state, { heating: false, target_temperature: 22 }), {
+    hmod: 'OFF',
+  });
+  assert.deepEqual(heatingCommand(hotCool, state, { heating: true, target_temperature: 24 }), {
+    hmax: '2972',
+  });
+  assert.deepEqual(heatingCommand(describeModel('438'), state, { heating: false }), {});
+
+  const humidifier = describeModel('358');
+  assert.deepEqual(humidificationCommand(humidifier, { hume: 'OFF' }, { humidification: true }), {
+    hume: 'HUMD',
+  });
+  assert.deepEqual(
+    humidificationCommand(humidifier, { hume: 'HUMD' }, { humidification: true }),
+    {},
+  );
+  assert.deepEqual(humidificationCommand(hotCool, {}, { humidification: true }), {});
+});
+
+test('a form goes to the device in one order, from the state at the tap', async () => {
+  const applied = [];
+  const dyson = {
+    async apply(device, dataOf) {
+      if (device !== ID) {
+        return false;
+      }
+      applied.push(
+        dataOf(
+          { fpwr: 'ON', auto: 'OFF', fnsp: '0004', oson: 'OFF', fdir: 'ON', hmod: 'OFF' },
+          describeModel('527'),
+        ),
+      );
+      return true;
+    },
+  };
+  const send = (actionKey, values, device = ID) =>
+    handleWidgetAction(dyson, { actionKey, params: { device }, values });
+
+  assert.equal(
+    await send('ventilation', { speed: 'auto', oscillation: 'off', airflow: 'front' }),
+    undefined,
+    'no toast: the refetched widget shows it',
+  );
+  await send('heating', { heating: true, target_temperature: 20 });
+  await send('humidification', { humidification: true });
+  await send('ventilation', undefined);
+  assert.deepEqual(applied, [{ fpwr: 'ON', auto: 'ON' }, { hmod: 'HEAT', hmax: '2932' }, {}, {}]);
+  assert.match((await send('heating', { heating: true }, 'other')).fr, /injoignable/);
+  assert.equal(FORM_FIELDS.TARGET_TEMPERATURE, 'target_temperature');
+});
+
 // The core renders a widget in its reader's language, English as fallback:
 // every text the integration writes carries the four Gladys languages.
 const LANGUAGES = ['en', 'fr', 'de', 'es'];
@@ -609,13 +786,20 @@ test('every widget text is in English, French, German and Spanish', async () => 
     buildAirContent(dysonWith(link), { settings: { device: ID } }),
     buildAirContent(dysonWith(PURE_INFO), { settings: {} }),
     buildAirContent(dysonWith(PURE_INFO), { settings: { device: 'other' } }),
-    ...Object.values(BUTTON_SETS).map((buttons) =>
-      buildControlsContent(dysonWith(PURE_INFO), { settings: { device: ID, buttons } }),
-    ),
-    buildControlsContent(
-      dysonWith({ ...PURE_INFO, status: { transport: 'cloud', degraded: true } }),
-      { settings: { device: ID } },
-    ),
+    controlsOf(PURE_INFO),
+    controlsOf(link),
+    controlsOf({
+      ...PURE_INFO,
+      model: describeModel('358'),
+      productState: { fpwr: 'ON', oson: 'ON', hume: 'HUMD', nmod: 'ON' },
+    }),
+    controlsOf({
+      ...PURE_INFO,
+      model: describeModel('438'),
+      productState: { fpwr: 'OFF', oson: 'ON', ancp: 'CUST', osal: '0100', osau: '0123' },
+      sleepTimerEndsAt: null,
+    }),
+    controlsOf({ ...PURE_INFO, status: { transport: 'cloud', degraded: true } }),
   ];
   const toasts = [
     await handleWidgetAction(dysonWith(PURE_INFO), {
@@ -632,7 +816,7 @@ test('every widget text is in English, French, German and Spanish', async () => 
     }),
   ];
   const texts = multiLanguageTexts([...contents, ...toasts]);
-  assert.ok(texts.length > 40, 'the walk finds the texts');
+  assert.ok(texts.length > 60, 'the walk finds the texts');
   for (const text of texts) {
     assert.deepEqual(Object.keys(text), LANGUAGES, JSON.stringify(text));
     for (const language of LANGUAGES) {

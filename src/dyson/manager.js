@@ -11,6 +11,7 @@ import { normalizeConfig } from '../config.js';
 import { createDysonCloud, DysonCloudError } from './cloud.js';
 import { DeviceLink, defaultMqttConnect } from './link.js';
 import { describeModel } from './models.js';
+import { readNumber } from './protocol.js';
 import { createTriggerTracker } from '../capabilities/triggers.js';
 import {
   FEATURES,
@@ -122,6 +123,8 @@ export function createDysonManager({
   const links = new Map();
   /** serial -> last product state (flat), to speak the device's dialect */
   const productStates = new Map();
+  /** serial -> when the running sleep timer ends (ms), for the widget countdown */
+  const sleepTimerEnds = new Map();
   // Scene triggers: air quality, filters, connection (one event per change).
   const triggers = createTriggerTracker(gladys, { onLevelChange: () => onDeviceChange() });
 
@@ -320,6 +323,12 @@ export function createDysonManager({
     link.on('state', async (values) => {
       const state = { ...productStates.get(serial), ...values };
       productStates.set(serial, state);
+      // The device gives the minutes left: the end is what a countdown needs,
+      // whether or not the device repeats the timer every minute.
+      if (values.sltm !== undefined) {
+        const minutes = readNumber(values.sltm);
+        sleepTimerEnds.set(serial, minutes > 0 ? now() + minutes * 60000 : null);
+      }
       onDeviceChange();
       await publish(serial, statesFromProductState(model, values, state));
       await triggers.onProductState(device, values);
@@ -358,6 +367,7 @@ export function createDysonManager({
         entry.link.stop();
         links.delete(serial);
         productStates.delete(serial);
+        sleepTimerEnds.delete(serial);
         triggers.forget(serial);
       }
     }
@@ -383,6 +393,7 @@ export function createDysonManager({
     }
     links.clear();
     productStates.clear();
+    sleepTimerEnds.clear();
   }
 
   /** The next product state the link reports, or nothing after a while. */
@@ -401,6 +412,42 @@ export function createDysonManager({
       cancel = finish;
     });
     return { promise, cancel };
+  }
+
+  /**
+   * A widget form: one STATE-SET built from the state known at the tap, then
+   * wait (a few seconds at most) for the device to answer, so the content
+   * refetched after the action shows the new state.
+   * @param {string} externalId device external id
+   * @param {(state: object, model: object) => object|null} dataOf the
+   *   STATE-SET data; null or empty: nothing to change
+   * @returns {Promise<boolean>} false when the device is unreachable
+   */
+  async function apply(externalId, dataOf) {
+    const entry = findLink(externalId);
+    if (!entry?.link.connected) {
+      return false;
+    }
+    const data = dataOf(productStates.get(entry.serial) ?? {}, entry.model);
+    if (!data || Object.keys(data).length === 0) {
+      return true;
+    }
+    const answer = waitForState(entry.link);
+    logger.info(`${entry.serial} <- ${JSON.stringify(data)}`);
+    try {
+      await entry.link.send(data);
+      // A new sleep timer alone may not come back as a STATE-CHANGE: ask, so
+      // the countdown starts from the device's own minutes.
+      if (data.sltm !== undefined) {
+        await entry.link.requestState();
+      }
+    } catch (err) {
+      answer.cancel();
+      logger.warn(`${entry.serial}: order not sent: ${err.message}`);
+      return false;
+    }
+    await answer.promise;
+    return true;
   }
 
   function findLinkByDevice(device) {
@@ -662,6 +709,7 @@ export function createDysonManager({
         dysonDevice: entry.dysonDevice,
         status: entry.link.status,
         productState: productStates.get(entry.serial) ?? {},
+        sleepTimerEndsAt: sleepTimerEnds.get(entry.serial) ?? null,
         level: triggers.levelOf(entry.serial),
         ...triggers.airOf(entry.serial),
         features,
@@ -699,28 +747,13 @@ export function createDysonManager({
      * @returns {Promise<boolean>} false when the device is unreachable
      */
     async command(externalId, key, valueOf) {
-      const entry = findLink(externalId);
-      if (!entry?.link.connected) {
-        return false;
-      }
-      const state = productStates.get(entry.serial) ?? {};
-      const value = valueOf(state);
-      if (value === null || value === undefined) {
-        return true;
-      }
-      const data = commandFor(entry.model, key, value, state);
-      const answer = waitForState(entry.link);
-      logger.info(`${entry.serial} <- ${JSON.stringify(data)}`);
-      try {
-        await entry.link.send(data);
-      } catch (err) {
-        answer.cancel();
-        logger.warn(`${entry.serial}: order not sent: ${err.message}`);
-        return false;
-      }
-      await answer.promise;
-      return true;
+      return apply(externalId, (state, model) => {
+        const value = valueOf(state);
+        return value === null || value === undefined ? null : commandFor(model, key, value, state);
+      });
     },
+
+    apply,
 
     /** Ask the device for its state and sensor data now. */
     async refreshDevice(externalId) {

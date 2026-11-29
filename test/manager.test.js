@@ -582,6 +582,42 @@ test('a widget command waits for the device answer, from the state known at the 
   assert.equal(await context.manager.command('nope', FEATURES.POWER, () => 1), false);
 });
 
+test('a widget form: one order, the sleep timer asked back, its end kept for the countdown', async () => {
+  let clock = 1000;
+  const context = setup({ now: () => clock });
+  await signIn(context, LOCAL_CONFIG);
+  const id = 'ext:dyson:fan:NK6-EU-MHA0000A';
+  const [client] = context.mqtt.clients;
+  client.receive({ msg: 'CURRENT-STATE', 'product-state': { fpwr: 'ON', sltm: '0030' } });
+  await flush();
+  assert.equal(context.manager.deviceInfo(id).sleepTimerEndsAt, 1000 + 30 * 60000);
+
+  clock = 5000;
+  const pending = context.manager.apply(id, (state, model) => {
+    assert.equal(state.sltm, '0030', 'the state known at the tap');
+    assert.equal(model.productType, '438');
+    return { oson: 'ON', sltm: '0045' };
+  });
+  await flush();
+  const [order, ask] = client.published.slice(-2).map((entry) => entry.payload);
+  assert.deepEqual(order.data, { oson: 'ON', sltm: '0045' }, 'one STATE-SET');
+  assert.equal(ask.msg, 'REQUEST-CURRENT-STATE', 'a timer alone may not be answered');
+  client.receive({ msg: 'STATE-CHANGE', 'product-state': { sltm: ['0030', '0045'] } });
+  assert.equal(await pending, true);
+  assert.equal(context.manager.deviceInfo(id).sleepTimerEndsAt, 5000 + 45 * 60000);
+
+  client.receive({ msg: 'STATE-CHANGE', 'product-state': { sltm: ['0045', 'OFF'] } });
+  await flush();
+  assert.equal(context.manager.deviceInfo(id).sleepTimerEndsAt, null, 'cancelled');
+
+  const before = client.published.length;
+  assert.equal(await context.manager.apply(id, () => ({})), true);
+  assert.equal(await context.manager.apply(id, () => null), true);
+  assert.equal(client.published.length, before, 'nothing changed: nothing sent');
+  client.drop();
+  assert.equal(await context.manager.apply(id, () => ({ oson: 'ON' })), false);
+});
+
 // A TP09 (Purifier Cool Formaldehyde) reports as 438E, like the TP07 without
 // the sensor: its first reading adds the feature.
 const PURIFIER_COOL_E = { ...PURE_COOL, productType: '438E' };

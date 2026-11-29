@@ -7,25 +7,29 @@
 //                   its pollutant level, a status list (overall air quality
 //                   level, connection, filters: they clean the air) and a
 //                   "Refresh" button;
-//   dyson_controls  the fan, as a remote, controls only: one tile (the fan:
-//                   off, auto or a live speed gauge), a drawing of the
+//   dyson_controls  the fan, as a remote, every control in one widget: two
+//                   tiles (the fan: off, auto or a live speed gauge; the
+//                   sleep timer: inactive or a countdown), a drawing of the
 //                   product (air lines while it runs), a status list
-//                   (oscillation, night mode, airflow, connection, sleep
-//                   timer) and up to four buttons, chosen in the settings:
-//                   on/off, auto, speed - and speed +; or on/off,
-//                   oscillation, night mode and airflow; or on/off, night
-//                   mode and the sleep timer, a form asking the minutes
-//                   (Gladys 5.2+) that runs the set_sleep_timer scene action.
+//                   (temperature, humidity, oscillation, airflow, heating or
+//                   humidification, night mode while on, connection last)
+//                   and four buttons: on/off; heating or humidification (a
+//                   form) or, on the models that only blow, the auto mode;
+//                   ventilation (a form: speed, oscillation, airflow, sleep
+//                   timer); night mode.
 //
 // The tiles and the gauge follow the published states. The rest (colours,
-// status rows, buttons) is cached by the core until `ttl_seconds`; the manager
-// nudges the widgets (requestWidgetRefresh) when a product state, the
-// connection or a pollutant level changes.
+// status rows, buttons, form defaults) is cached by the core until
+// `ttl_seconds`; the manager nudges the widgets (requestWidgetRefresh) when a
+// product state, the connection or a pollutant level changes, and a running
+// sleep timer shortens the TTL so the countdown moves every minute.
 //
 // The control buttons are widget ACTIONS, not device-feature buttons: the core
 // refetches the content as soon as an action returns, and the action returns
-// once the device answered, so a tap shows its result at once. A speed step
-// is computed from the state at the tap, not from the content shown.
+// once the device answered, so a tap shows its result at once. A form opens
+// in the card, pre-filled with the state; on "Send", only the fields that
+// differ from the state at that moment are sent, in one STATE-SET: a form sent
+// as it opened changes nothing.
 // -----------------------------------------------------------------------------
 
 import { readFile } from 'node:fs/promises';
@@ -34,13 +38,17 @@ import {
   AIRFLOW,
   FAN_MODES,
   FEATURES,
+  OSCILLATION_ANGLES,
   SPEED_MAX,
   SPEED_MIN,
+  TARGET_TEMPERATURE_MAX,
+  TARGET_TEMPERATURE_MIN,
+  commandFor,
   fanModeOf,
   oscillationAngleOf,
 } from '../devices/fan.js';
 import { kelvinTenthsToCelsius, readNumber } from '../dyson/protocol.js';
-import { SCENE_ACTIONS, SLEEP_TIMER_DEFAULT_MINUTES, SLEEP_TIMER_MAX_MINUTES } from './scenes.js';
+import { SCENE_ACTIONS, SLEEP_TIMER_MAX_MINUTES, sleepTimerCommand } from './scenes.js';
 
 const logger = createLogger({ name: 'widget' });
 
@@ -53,20 +61,36 @@ export const WIDGET_ACTIONS = {
   REFRESH: 'refresh',
   POWER: 'power',
   AUTO: 'auto',
+  NIGHT_MODE: 'night_mode',
+  VENTILATION: 'ventilation',
+  HEATING: 'heating',
+  HUMIDIFICATION: 'humidification',
+  // The buttons of the controls widget before the forms: a content still
+  // cached by an open dashboard may post them.
   SPEED_DOWN: 'speed_down',
   SPEED_UP: 'speed_up',
   OSCILLATION: 'oscillation',
-  NIGHT_MODE: 'night_mode',
   AIRFLOW: 'airflow',
   SLEEP_TIMER: 'sleep_timer',
 };
 
-/** The one field of the sleep timer form. */
+/** The one field of the former sleep timer form (still handled). */
 export const SLEEP_TIMER_FIELD = 'minutes';
 
-// Values of the `buttons` setting of the controls widget (stored by the
-// dashboards: never rename one).
-export const BUTTON_SETS = { SPEED: 'speed', SETTINGS: 'settings', NIGHT: 'night' };
+/** The fields of the forms behind the buttons. */
+export const FORM_FIELDS = {
+  SPEED: 'speed',
+  OSCILLATION: 'oscillation',
+  AIRFLOW: 'airflow',
+  SLEEP_TIMER: 'sleep_timer',
+  HEATING: 'heating',
+  TARGET_TEMPERATURE: 'target_temperature',
+  HUMIDIFICATION: 'humidification',
+};
+
+// The sleep timer list, in minutes: quarter hours, then hours, up to the
+// 9 hours the device takes.
+export const SLEEP_TIMER_CHOICES = [15, 30, 45, 60, 90, 120, 180, 240, 300, 360, 420, 480, 540];
 
 // The pictures of the controls widget: one drawing per silhouette (models.js
 // `picture`), fan running or off (.github/scripts/device-pictures.mjs). The
@@ -154,6 +178,25 @@ const OFF = {
   color: WIDGET_COLORS.NEUTRAL,
 };
 
+const NIGHT_MODE_LABEL = {
+  en: 'Night mode',
+  fr: 'Mode nuit',
+  de: 'Nachtmodus',
+  es: 'Modo nocturno',
+};
+const OSCILLATION_LABEL = {
+  en: 'Oscillation',
+  fr: 'Oscillation',
+  de: 'Oszillation',
+  es: 'Oscilación',
+};
+const SLEEP_TIMER_LABEL = {
+  en: 'Sleep timer',
+  fr: 'Minuterie',
+  de: 'Ausschalt-Timer',
+  es: 'Temporizador de apagado',
+};
+
 const message = (text) => ({
   ttl_seconds: 300,
   components: [{ type: 'text', variant: 'body', text }],
@@ -218,6 +261,92 @@ function fanTile(model, state, features) {
   return null;
 }
 
+/** The same text in the four languages (numbers, units). */
+const same = (text) => ({ en: text, fr: text, de: text, es: text });
+
+/** 38 -> "38 min", 65 -> "1 h 05", 120 -> "2 h". */
+export function durationText(minutes) {
+  if (minutes < 60) {
+    return `${minutes} min`;
+  }
+  const hours = Math.floor(minutes / 60);
+  const rest = minutes % 60;
+  return rest === 0 ? `${hours} h` : `${hours} h ${String(rest).padStart(2, '0')}`;
+}
+
+/**
+ * Minutes left on the sleep timer, null when none runs: from the end the
+ * manager computed (a countdown), else from the minutes the device gave.
+ */
+function sleepTimerLeft(device, now) {
+  if (typeof device.sleepTimerEndsAt === 'number') {
+    const left = Math.ceil((device.sleepTimerEndsAt - now) / 60000);
+    return left > 0 ? left : null;
+  }
+  if (device.sleepTimerEndsAt === null) {
+    return null;
+  }
+  const minutes = readNumber(device.productState?.sltm);
+  return minutes > 0 ? minutes : null;
+}
+
+/**
+ * Seconds until the countdown shows the next minute, so the core refetches
+ * then (it waits 5 s at least). Null without a countdown.
+ */
+function countdownTtl(device, now) {
+  if (typeof device.sleepTimerEndsAt !== 'number' || device.sleepTimerEndsAt <= now) {
+    return null;
+  }
+  const untilNextMinute = (device.sleepTimerEndsAt - now) % 60000 || 60000;
+  return Math.max(5, Math.ceil(untilNextMinute / 1000) + 1);
+}
+
+/** The second tile: the sleep timer, grey when none runs. */
+function sleepTimerTile(left) {
+  return {
+    type: 'value',
+    label: { en: 'Sleep timer', fr: 'Minuterie', de: 'Ausschalt-Timer', es: 'Temporizador' },
+    icon: 'clock',
+    value:
+      left === null
+        ? { en: 'Inactive', fr: 'Inactive', de: 'Inaktiv', es: 'Inactivo' }
+        : durationText(left),
+    color: left === null ? WIDGET_COLORS.NEUTRAL : WIDGET_COLORS.PRIMARY,
+  };
+}
+
+/** 21.5 -> "21.5 °C" in English, "21,5 °C" in French, German and Spanish. */
+function decimal(value, unit) {
+  const text = String(value);
+  const comma = `${text.replace('.', ',')} ${unit}`;
+  return { en: `${text} ${unit}`, fr: comma, de: comma, es: comma };
+}
+
+/** The room the device measures: temperature and humidity, one row each. */
+function readingItems(readings) {
+  const items = [];
+  const temperature = readings[FEATURES.TEMPERATURE];
+  if (typeof temperature === 'number') {
+    items.push({
+      label: { en: 'Temperature', fr: 'Température', de: 'Temperatur', es: 'Temperatura' },
+      icon: 'thermometer',
+      value: decimal(temperature, '°C'),
+      color: WIDGET_COLORS.NEUTRAL,
+    });
+  }
+  const humidity = readings[FEATURES.HUMIDITY];
+  if (typeof humidity === 'number') {
+    items.push({
+      label: { en: 'Humidity', fr: 'Humidité', de: 'Luftfeuchtigkeit', es: 'Humedad' },
+      icon: 'droplet',
+      value: `${humidity} %`,
+      color: WIDGET_COLORS.NEUTRAL,
+    });
+  }
+  return items;
+}
+
 /**
  * The product drawn in the 16:9 frame: the air lines while the fan runs. An
  * unreachable device is drawn off, it is not known to run.
@@ -261,42 +390,31 @@ function switchItem(label, icon, value, onValues, offValues) {
 }
 
 /**
- * @param {boolean} withSwitches false when the buttons already show the
- *   oscillation and night mode (filled when on)
+ * The settings of the device: oscillation (and its width), airflow, heating
+ * or humidification, then the night mode while it is on.
  */
-function settingItems(model, state, withSwitches = true) {
+function settingItems(model, state) {
   const items = [];
-  if (withSwitches) {
-    const oscillation = switchItem(
-      { en: 'Oscillation', fr: 'Oscillation', de: 'Oszillation', es: 'Oscilación' },
-      'refresh-cw',
-      state.oson,
-      ['ON', 'OION'],
-      ['OFF', 'OIOF'],
-    );
-    const angle = model.angles ? oscillationAngleOf(state) : null;
-    if (oscillation.length > 0 && oscillation[0].color === ON.color && angle !== null) {
-      oscillation[0] = {
-        ...oscillation[0],
-        value: {
-          en: `On · ${angle}°`,
-          fr: `Activé · ${angle}°`,
-          de: `Ein · ${angle}°`,
-          es: `Activado · ${angle}°`,
-        },
-      };
-    }
-    items.push(
-      ...oscillation,
-      ...switchItem(
-        { en: 'Night mode', fr: 'Mode nuit', de: 'Nachtmodus', es: 'Modo nocturno' },
-        'moon',
-        state.nmod,
-        ['ON'],
-        ['OFF'],
-      ),
-    );
+  const oscillation = switchItem(
+    { en: 'Oscillation', fr: 'Oscillation', de: 'Oszillation', es: 'Oscilación' },
+    'refresh-cw',
+    state.oson,
+    ['ON', 'OION'],
+    ['OFF', 'OIOF'],
+  );
+  const angle = model.angles ? oscillationAngleOf(state) : null;
+  if (oscillation.length > 0 && oscillation[0].color === ON.color && angle !== null) {
+    oscillation[0] = {
+      ...oscillation[0],
+      value: {
+        en: `On · ${angle}°`,
+        fr: `Activé · ${angle}°`,
+        de: `Ein · ${angle}°`,
+        es: `Activado · ${angle}°`,
+      },
+    };
   }
+  items.push(...oscillation);
   if (model.airflow && (state.fdir === 'ON' || state.fdir === 'OFF')) {
     items.push({
       label: { en: 'Airflow', fr: "Flux d'air", de: 'Luftstrom', es: 'Flujo de aire' },
@@ -318,7 +436,7 @@ function settingItems(model, state, withSwitches = true) {
       ['OFF'],
     );
     if (heating.length > 0 && state.hmod === 'HEAT' && target !== null) {
-      heating[0] = { ...heating[0], value: `${target} °C` };
+      heating[0] = { ...heating[0], value: decimal(target, '°C') };
     }
     items.push(...heating);
   }
@@ -332,6 +450,10 @@ function settingItems(model, state, withSwitches = true) {
         ['OFF'],
       ),
     );
+  }
+  // Off is the usual: the row only says when the night mode is on.
+  if (state.nmod === 'ON') {
+    items.push({ label: NIGHT_MODE_LABEL, icon: 'moon', ...ON });
   }
   return items;
 }
@@ -388,26 +510,6 @@ function filterItems(model, state) {
     });
   }
   return items;
-}
-
-function timerItems(state) {
-  const timer = readNumber(state.sltm);
-  if (timer === null || timer <= 0) {
-    return [];
-  }
-  return [
-    {
-      label: {
-        en: 'Sleep timer',
-        fr: 'Minuterie',
-        de: 'Ausschalt-Timer',
-        es: 'Temporizador de apagado',
-      },
-      icon: 'clock',
-      value: `${timer} min`,
-      color: WIDGET_COLORS.NEUTRAL,
-    },
-  ];
 }
 
 /** The device of a widget instance, or the message to show instead. */
@@ -525,212 +627,259 @@ const powerButton = (model, state, device) =>
         0,
       );
 
-const autoButton = (device, value) =>
-  value === 1
-    ? actionButton(
-        device,
-        WIDGET_ACTIONS.AUTO,
-        { en: 'Auto mode', fr: 'Mode auto', de: 'Automatikmodus', es: 'Modo automático' },
-        'zap',
-        'secondary',
-        1,
-      )
-    : actionButton(
-        device,
-        WIDGET_ACTIONS.AUTO,
-        { en: 'Manual mode', fr: 'Mode manuel', de: 'Manueller Modus', es: 'Modo manual' },
-        'sliders',
-        'secondary',
-        0,
-      );
+/** A switch in one tap: filled while on, a tap sets the other value. */
+const toggleButton = (device, key, label, icon, on) =>
+  actionButton(device, key, label, icon, on ? 'primary' : 'secondary', on ? 0 : 1);
 
-/** On/off, auto (or back to manual), speed - and speed + (not past the ends). */
-function speedButtons(model, state, device) {
-  const buttons = [powerButton(model, state, device)];
-  if (isOff(model, state)) {
-    return [...buttons, autoButton(device, 1)];
-  }
+/** A button opening a form in the card, filled while what it sets is on. */
+const formButton = (device, key, label, icon, on, fields) => ({
+  type: 'button',
+  label,
+  icon,
+  style: on ? 'primary' : 'secondary',
+  action: { key, params: { device }, fields },
+});
+
+/** A field pre-filled with the state, or left empty when the state is unknown. */
+const withDefault = (field, value) =>
+  value === null || value === undefined ? field : { ...field, default: value };
+
+// --- what the forms show, read from the state ---------------------------------
+
+/** The entry of the speed list the device is at: "auto", or its manual speed. */
+function speedChoice(model, state) {
   if (isAuto(model, state)) {
-    return [...buttons, autoButton(device, 0)];
+    return 'auto';
   }
-  buttons.push(autoButton(device, 1));
   const speed = readNumber(state.fnsp);
-  if (speed !== null && speed > SPEED_MIN) {
-    buttons.push(
-      actionButton(
-        device,
-        WIDGET_ACTIONS.SPEED_DOWN,
-        { en: 'Speed -', fr: 'Vitesse -', de: 'Geschwindigkeit -', es: 'Velocidad -' },
-        'minus',
-        'secondary',
-      ),
-    );
-  }
-  if (speed !== null && speed < SPEED_MAX) {
-    buttons.push(
-      actionButton(
-        device,
-        WIDGET_ACTIONS.SPEED_UP,
-        { en: 'Speed +', fr: 'Vitesse +', de: 'Geschwindigkeit +', es: 'Velocidad +' },
-        'plus',
-        'secondary',
-      ),
-    );
-  }
-  return buttons;
+  return speed !== null && speed >= SPEED_MIN && speed <= SPEED_MAX ? String(speed) : null;
 }
 
 /**
- * On/off, oscillation, night mode, then airflow (or auto on the models that
- * blow one way). A setting that is on is a filled button; a tap switches it.
+ * The entry of the oscillation list: "off", a width of the Dyson app, or "on"
+ * for a width set elsewhere (the entry that keeps it as is).
  */
-function settingButtons(model, state, device) {
-  const toggle = (key, label, icon, on) =>
-    actionButton(device, key, label, icon, on ? 'primary' : 'secondary', on ? 0 : 1);
-  const buttons = [
-    powerButton(model, state, device),
-    toggle(
-      WIDGET_ACTIONS.OSCILLATION,
-      { en: 'Oscillation', fr: 'Oscillation', de: 'Oszillation', es: 'Oscilación' },
-      'refresh-cw',
-      state.oson === 'ON' || state.oson === 'OION',
-    ),
-    toggle(
-      WIDGET_ACTIONS.NIGHT_MODE,
-      { en: 'Night mode', fr: 'Mode nuit', de: 'Nachtmodus', es: 'Modo nocturno' },
-      'moon',
-      state.nmod === 'ON',
+function oscillationChoice(model, state) {
+  if (state.oson === 'OFF' || state.oson === 'OIOF') {
+    return 'off';
+  }
+  if (state.oson !== 'ON' && state.oson !== 'OION') {
+    return null;
+  }
+  return (model.angles ? oscillationAngleOf(state) : null) ?? 'on';
+}
+
+function airflowChoice(state) {
+  if (state.fdir === 'ON') {
+    return 'front';
+  }
+  return state.fdir === 'OFF' ? 'back' : null;
+}
+
+// --- the forms ------------------------------------------------------------------
+
+/** Speed, oscillation (and width), airflow and sleep timer: 4 fields at most. */
+function ventilationFields(model, state, left) {
+  const fields = [
+    withDefault(
+      {
+        key: FORM_FIELDS.SPEED,
+        type: 'select',
+        label: { en: 'Speed', fr: 'Vitesse', de: 'Geschwindigkeit', es: 'Velocidad' },
+        options: [
+          { value: 'auto', label: same('Auto') },
+          ...Array.from({ length: SPEED_MAX - SPEED_MIN + 1 }, (_, index) => {
+            const speed = String(SPEED_MIN + index);
+            return { value: speed, label: same(speed) };
+          }),
+        ],
+      },
+      speedChoice(model, state),
     ),
   ];
-  if (model.airflow) {
-    // The label says where a tap sends the air.
-    const front = state.fdir !== 'OFF';
-    buttons.push(
-      actionButton(
-        device,
-        WIDGET_ACTIONS.AIRFLOW,
-        front
-          ? {
-              en: 'Airflow to back',
-              fr: "Flux vers l'arrière",
-              de: 'Luftstrom nach hinten',
-              es: 'Flujo hacia atrás',
-            }
-          : {
-              en: 'Airflow to front',
-              fr: "Flux vers l'avant",
-              de: 'Luftstrom nach vorne',
-              es: 'Flujo hacia delante',
-            },
-        'repeat',
-        'secondary',
-        front ? AIRFLOW.REVERSE : AIRFLOW.FORWARD,
+
+  const oscillation = oscillationChoice(model, state);
+  if (model.angles) {
+    fields.push(
+      withDefault(
+        {
+          key: FORM_FIELDS.OSCILLATION,
+          type: 'select',
+          display: 'radio',
+          label: OSCILLATION_LABEL,
+          options: [
+            { value: 'off', label: { en: 'Off', fr: 'Arrêt', de: 'Aus', es: 'Desactivada' } },
+            ...(oscillation === 'on' ? [{ value: 'on', label: ON.value }] : []),
+            ...OSCILLATION_ANGLES.map((angle) => ({
+              value: String(angle),
+              label: same(`${angle}°`),
+            })),
+          ],
+        },
+        oscillation,
       ),
     );
   } else {
-    buttons.push(
-      toggle(
-        WIDGET_ACTIONS.AUTO,
-        { en: 'Auto mode', fr: 'Mode auto', de: 'Automatikmodus', es: 'Modo automático' },
-        'zap',
-        isAuto(model, state),
+    fields.push(
+      withDefault(
+        { key: FORM_FIELDS.OSCILLATION, type: 'boolean', label: OSCILLATION_LABEL },
+        oscillation === null ? null : oscillation !== 'off',
       ),
     );
   }
-  return buttons;
+
+  if (model.airflow) {
+    fields.push(
+      withDefault(
+        {
+          key: FORM_FIELDS.AIRFLOW,
+          type: 'select',
+          display: 'radio',
+          label: { en: 'Airflow', fr: "Flux d'air", de: 'Luftstrom', es: 'Flujo de aire' },
+          options: [
+            { value: 'front', label: { en: 'Front', fr: 'Avant', de: 'Vorne', es: 'Delante' } },
+            { value: 'back', label: { en: 'Back', fr: 'Arrière', de: 'Hinten', es: 'Atrás' } },
+          ],
+        },
+        airflowChoice(state),
+      ),
+    );
+  }
+
+  // A running timer is the first entry, chosen: sending the form as is keeps
+  // it, whatever minute it reached meanwhile.
+  const running = left === null ? null : durationText(left);
+  fields.push({
+    key: FORM_FIELDS.SLEEP_TIMER,
+    type: 'select',
+    label: SLEEP_TIMER_LABEL,
+    options: [
+      ...(running === null
+        ? []
+        : [
+            {
+              value: 'keep',
+              label: {
+                en: `Running · ${running}`,
+                fr: `En cours · ${running}`,
+                de: `Läuft · ${running}`,
+                es: `En curso · ${running}`,
+              },
+            },
+          ]),
+      { value: 'off', label: { en: 'Off', fr: 'Arrêt', de: 'Aus', es: 'Apagado' } },
+      ...SLEEP_TIMER_CHOICES.map((minutes) => ({
+        value: String(minutes),
+        label: same(durationText(minutes)),
+      })),
+    ],
+    default: running === null ? 'off' : 'keep',
+  });
+  return fields;
+}
+
+const HEATING_LABEL = { en: 'Heating', fr: 'Chauffage', de: 'Heizung', es: 'Calefacción' };
+const HUMIDIFICATION_LABEL = {
+  en: 'Humidification',
+  fr: 'Humidification',
+  de: 'Befeuchtung',
+  es: 'Humidificación',
+};
+
+/** Hot+Cool: heating on/off and the target temperature. */
+function heatingButton(state, device) {
+  const target = kelvinTenthsToCelsius(state.hmax);
+  const heating = state.hmod === 'HEAT' ? true : state.hmod === 'OFF' ? false : null;
+  return formButton(device, WIDGET_ACTIONS.HEATING, HEATING_LABEL, 'thermometer', heating, [
+    withDefault({ key: FORM_FIELDS.HEATING, type: 'boolean', label: HEATING_LABEL }, heating),
+    withDefault(
+      {
+        key: FORM_FIELDS.TARGET_TEMPERATURE,
+        type: 'number',
+        label: {
+          en: 'Target temperature (°C)',
+          fr: 'Consigne (°C)',
+          de: 'Solltemperatur (°C)',
+          es: 'Temperatura objetivo (°C)',
+        },
+        min: TARGET_TEMPERATURE_MIN,
+        max: TARGET_TEMPERATURE_MAX,
+      },
+      target === null ? null : Math.round(target),
+    ),
+  ]);
+}
+
+/** Humidify+Cool: humidification on/off. */
+function humidificationButton(state, device) {
+  const on = state.hume === 'HUMD' ? true : state.hume === 'OFF' ? false : null;
+  return formButton(device, WIDGET_ACTIONS.HUMIDIFICATION, HUMIDIFICATION_LABEL, 'droplet', on, [
+    withDefault(
+      { key: FORM_FIELDS.HUMIDIFICATION, type: 'boolean', label: HUMIDIFICATION_LABEL },
+      on,
+    ),
+  ]);
 }
 
 /**
- * The sleep timer: a form asking the minutes, pre-filled with the timer that
- * runs (or the scene action's default), with the scene action's bounds. A
- * running timer is a filled button.
+ * On/off; heating or humidification, or the auto mode on the models that only
+ * blow; ventilation; night mode.
  */
-function sleepTimerButton(state, device) {
-  const timer = readNumber(state.sltm);
-  const running = timer !== null && timer > 0;
-  return {
-    type: 'button',
-    label: {
-      en: 'Sleep timer',
-      fr: 'Minuterie',
-      de: 'Ausschalt-Timer',
-      es: 'Temporizador de apagado',
-    },
-    icon: 'clock',
-    style: running ? 'primary' : 'secondary',
-    action: {
-      key: WIDGET_ACTIONS.SLEEP_TIMER,
-      params: { device },
-      fields: [
-        {
-          key: SLEEP_TIMER_FIELD,
-          type: 'number',
-          label: {
-            en: 'Minutes (0 cancels)',
-            fr: 'Minutes (0 annule)',
-            de: 'Minuten (0 bricht ab)',
-            es: 'Minutos (0 cancela)',
-          },
-          required: true,
-          min: 0,
-          max: SLEEP_TIMER_MAX_MINUTES,
-          default: running ? Math.min(timer, SLEEP_TIMER_MAX_MINUTES) : SLEEP_TIMER_DEFAULT_MINUTES,
-        },
-      ],
-    },
-  };
-}
-
-/** On/off, night mode and the sleep timer: the bedtime remote. */
-function nightButtons(model, state, device) {
-  const nightOn = state.nmod === 'ON';
+function controlButtons(model, state, device, left) {
+  let second;
+  if (model.heater) {
+    second = heatingButton(state, device);
+  } else if (model.humidifier) {
+    second = humidificationButton(state, device);
+  } else {
+    second = toggleButton(
+      device,
+      WIDGET_ACTIONS.AUTO,
+      { en: 'Auto mode', fr: 'Mode auto', de: 'Automatikmodus', es: 'Modo automático' },
+      'zap',
+      isAuto(model, state),
+    );
+  }
   return [
     powerButton(model, state, device),
-    actionButton(
+    second,
+    formButton(
       device,
-      WIDGET_ACTIONS.NIGHT_MODE,
-      { en: 'Night mode', fr: 'Mode nuit', de: 'Nachtmodus', es: 'Modo nocturno' },
-      'moon',
-      nightOn ? 'primary' : 'secondary',
-      nightOn ? 0 : 1,
+      WIDGET_ACTIONS.VENTILATION,
+      { en: 'Ventilation', fr: 'Ventilation', de: 'Lüftung', es: 'Ventilación' },
+      'wind',
+      false,
+      ventilationFields(model, state, left),
     ),
-    sleepTimerButton(state, device),
+    toggleButton(device, WIDGET_ACTIONS.NIGHT_MODE, NIGHT_MODE_LABEL, 'moon', state.nmod === 'ON'),
   ];
-}
-
-/** The buttons of a controls instance, by its `buttons` setting. */
-function controlButtons(set, model, state, device) {
-  switch (set) {
-    case BUTTON_SETS.SETTINGS:
-      return settingButtons(model, state, device);
-    case BUTTON_SETS.NIGHT:
-      return nightButtons(model, state, device);
-    default:
-      return speedButtons(model, state, device);
-  }
 }
 
 /**
  * Content of one "Dyson controls" instance.
  * @param {object} dyson the manager (deviceInfo)
  * @param {{settings: object}} request
+ * @param {object} [options]
+ * @param {() => number} [options.now] the clock of the sleep timer countdown
  */
-export function buildControlsContent(dyson, { settings }) {
+export function buildControlsContent(dyson, { settings }, { now = Date.now } = {}) {
   const { device, content } = deviceOf(dyson, settings);
   if (!device) {
     return content;
   }
-  const { model, productState: state, features, status } = device;
+  const { model, productState: state, features, status, readings = {} } = device;
   const reachable = status.transport !== 'unreachable';
-  const settingsButtons = settings.buttons === BUTTON_SETS.SETTINGS;
+  const at = now();
+  const left = reachable ? sleepTimerLeft(device, at) : null;
   const components = [];
 
-  // The fan tile only: the air readings belong to the air widget.
+  // The fan and the sleep timer: the air readings belong to the air widget.
   if (reachable) {
     const tile = fanTile(model, state, features);
     if (tile) {
       components.push(tile);
     }
+    components.push(sleepTimerTile(left));
   }
   // On by default: the instances saved before the setting existed have none.
   if (settings.picture !== false && settings.picture !== 'false') {
@@ -742,19 +891,17 @@ export function buildControlsContent(dyson, { settings }) {
 
   const items = [];
   if (reachable) {
-    items.push(...settingItems(model, state, !settingsButtons));
+    items.push(...readingItems(readings), ...settingItems(model, state));
   }
   items.push(connectionItem(status));
-  if (reachable) {
-    items.push(...timerItems(state));
-  }
   components.push({ type: 'status', items: items.slice(0, 10) });
 
   if (reachable) {
-    components.push(...controlButtons(settings.buttons, model, state, settings.device));
+    components.push(...controlButtons(model, state, settings.device, left));
   }
 
-  return { ttl_seconds: 120, components };
+  const countdown = left === null ? null : countdownTtl(device, at);
+  return { ttl_seconds: countdown === null ? 120 : Math.min(120, countdown), components };
 }
 
 // The core drops a nudge that comes less than 10 s after the previous one of
@@ -890,15 +1037,118 @@ const ACTION_COMMANDS = {
 };
 
 /**
+ * The STATE-SET of the ventilation form: only the fields that differ from the
+ * state at the tap. Choosing a speed or "auto" turns the device on, like the
+ * mode list; a width starts the oscillation.
+ */
+export function ventilationCommand(model, state, values) {
+  const data = {};
+  const merge = (key, value) => Object.assign(data, commandFor(model, key, value, state));
+
+  const speed = values[FORM_FIELDS.SPEED];
+  if (speed !== undefined && speed !== speedChoice(model, state)) {
+    if (speed === 'auto') {
+      merge(FEATURES.FAN_MODE, FAN_MODES.AUTO);
+    } else if (Number.isInteger(Number(speed))) {
+      merge(FEATURES.SPEED, Number(speed));
+    }
+  }
+
+  const oscillation = values[FORM_FIELDS.OSCILLATION];
+  const shown = oscillationChoice(model, state);
+  if (typeof oscillation === 'boolean') {
+    if (oscillation !== (shown !== null && shown !== 'off')) {
+      merge(FEATURES.OSCILLATION, oscillation ? 1 : 0);
+    }
+  } else if (oscillation !== undefined && oscillation !== shown) {
+    if (oscillation === 'off' || oscillation === 'on') {
+      merge(FEATURES.OSCILLATION, oscillation === 'on' ? 1 : 0);
+    } else if (model.angles && OSCILLATION_ANGLES.includes(Number(oscillation))) {
+      merge(FEATURES.OSCILLATION_ANGLE, Number(oscillation));
+    }
+  }
+
+  const airflow = values[FORM_FIELDS.AIRFLOW];
+  if (model.airflow && (airflow === 'front' || airflow === 'back')) {
+    if (airflow !== airflowChoice(state)) {
+      merge(FEATURES.AIRFLOW_DIRECTION, airflow === 'back' ? AIRFLOW.REVERSE : AIRFLOW.FORWARD);
+    }
+  }
+
+  const timer = values[FORM_FIELDS.SLEEP_TIMER];
+  if (timer === 'off') {
+    if (readNumber(state.sltm) > 0) {
+      Object.assign(data, sleepTimerCommand(0));
+    }
+  } else if (timer !== undefined && timer !== 'keep' && Number(timer) > 0) {
+    Object.assign(data, sleepTimerCommand(Number(timer)));
+  }
+  return data;
+}
+
+/** The STATE-SET of the heating form (Hot+Cool). */
+export function heatingCommand(model, state, values) {
+  const data = {};
+  if (!model.heater) {
+    return data;
+  }
+  const merge = (key, value) => Object.assign(data, commandFor(model, key, value, state));
+  const heating = values[FORM_FIELDS.HEATING];
+  if (typeof heating === 'boolean' && heating !== (state.hmod === 'HEAT')) {
+    merge(FEATURES.HEATING, heating ? 1 : 0);
+  }
+  const raw = values[FORM_FIELDS.TARGET_TEMPERATURE];
+  const target = Number(raw);
+  const current = kelvinTenthsToCelsius(state.hmax);
+  if (
+    raw !== undefined &&
+    raw !== null &&
+    raw !== '' &&
+    Number.isFinite(target) &&
+    (current === null || Math.round(target) !== Math.round(current))
+  ) {
+    merge(FEATURES.TARGET_TEMPERATURE, target);
+  }
+  return data;
+}
+
+/** The STATE-SET of the humidification form (Humidify+Cool). */
+export function humidificationCommand(model, state, values) {
+  const humidification = values[FORM_FIELDS.HUMIDIFICATION];
+  if (
+    !model.humidifier ||
+    typeof humidification !== 'boolean' ||
+    humidification === (state.hume === 'HUMD')
+  ) {
+    return {};
+  }
+  return commandFor(model, FEATURES.HUMIDIFICATION, humidification ? 1 : 0, state);
+}
+
+/** Form action key -> its STATE-SET. */
+const FORM_COMMANDS = {
+  [WIDGET_ACTIONS.VENTILATION]: ventilationCommand,
+  [WIDGET_ACTIONS.HEATING]: heatingCommand,
+  [WIDGET_ACTIONS.HUMIDIFICATION]: humidificationCommand,
+};
+
+/**
  * A tapped `button` carrying an `action`. `params` are the ones this content
  * declared, never user input; `values` the form of a button declaring
- * `fields`, validated by the core against that declaration. A control resolves no toast when it worked: the
- * refetched content shows the result.
+ * `fields`, validated by the core against that declaration. A control
+ * resolves no toast when it worked: the refetched content shows the result.
  */
 export async function handleWidgetAction(dyson, { actionKey, params, values }) {
   logger.info(`onWidgetAction <- ${actionKey}`);
   if (actionKey === WIDGET_ACTIONS.SLEEP_TIMER) {
     return setSleepTimer(dyson, params, values);
+  }
+  const form = FORM_COMMANDS[actionKey];
+  if (form) {
+    const done = await dyson.apply(params?.device, (state, model) =>
+      form(model, state, values ?? {}),
+    );
+    return done ? undefined : UNREACHABLE;
   }
   if (actionKey === WIDGET_ACTIONS.REFRESH) {
     const refreshed = await dyson.refreshDevice(params?.device);
