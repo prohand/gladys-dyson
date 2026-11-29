@@ -148,7 +148,8 @@ redémarrage ne relance pas vos scènes.
 
 - **Appliquer des réglages Dyson** : marche, mode (auto / manuel), vitesse,
   oscillation et mode nuit, en un seul ordre. Un champ vide ne change rien.
-  « Éteint » ignore les autres réglages.
+  Auto ou une vitesse allume l'appareil ; « Éteint » ignore les autres
+  réglages.
 - **Régler la minuterie** : l'appareil s'éteint seul après N minutes (de 1 à 540) ; 0 annule la minuterie.
 
 Les deux renvoient `sent` (ordre envoyé ou non) et `transport` (connexion

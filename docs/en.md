@@ -138,8 +138,8 @@ the first value is the reference: a restart does not run your scenes again.
 ### Actions
 
 - **Apply Dyson settings**: power, mode (auto / manual), speed, oscillation
-  and night mode, in one order. An empty field changes nothing. "Off" ignores
-  the other settings.
+  and night mode, in one order. An empty field changes nothing. Auto or a
+  speed turns the device on; "Off" ignores the other settings.
 - **Set the sleep timer**: the device turns itself off after N minutes (1 to
   540); 0 cancels the timer.
 

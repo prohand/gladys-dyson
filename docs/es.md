@@ -148,7 +148,8 @@ sus escenas.
 
 - **Aplicar ajustes de Dyson**: encendido, modo (auto / manual), velocidad,
   oscilación y modo nocturno, en una sola orden. Un campo vacío no cambia nada.
-  «Apagado» ignora los demás ajustes.
+  Auto o una velocidad enciende el dispositivo; «Apagado» ignora los demás
+  ajustes.
 - **Ajustar el temporizador de apagado**: el dispositivo se apaga solo tras N
   minutos (1 a 540); 0 cancela el temporizador.
 

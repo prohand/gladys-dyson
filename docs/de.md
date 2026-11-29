@@ -149,7 +149,8 @@ nicht erneut aus.
 
 - **Dyson-Einstellungen anwenden**: Ein/Aus, Modus (auto / manuell),
   Geschwindigkeit, Oszillation und Nachtmodus in einem Befehl. Ein leeres Feld
-  ändert nichts. „Aus“ ignoriert die anderen Einstellungen.
+  ändert nichts. Auto oder eine Geschwindigkeit schaltet das Gerät ein; „Aus“
+  ignoriert die anderen Einstellungen.
 - **Ausschalt-Timer einstellen**: Das Gerät schaltet sich nach N Minuten selbst
   aus (1 bis 540); 0 bricht den Timer ab.
 

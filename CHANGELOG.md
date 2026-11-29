@@ -26,6 +26,9 @@ becomes the notes of the version's GitHub Release.
   shows none while the device is off. The docs no longer say that choosing a
   speed turns the device on "like the remote": on the Dyson remote, only the
   power button does.
+- The "Apply Dyson settings" scene action turns the device on when its mode
+  is Auto, as it already did for a speed. It used to set the auto mode of an
+  off device without turning it on.
 
 ## [1.8.4] - 2026-11-17
 
