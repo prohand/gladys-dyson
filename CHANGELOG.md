@@ -10,6 +10,8 @@ becomes the notes of the version's GitHub Release.
 
 ## [Unreleased]
 
+## [1.9.0] - 2026-11-29
+
 ### Changed
 
 - The "Dyson controls" widget is now the whole remote, with no button set to
@@ -287,7 +289,8 @@ Devices added before: click "Update" in the Discover tab.
   pull requests), UI-driven Release workflow, multi-arch image build, GitHub
   Release per version, Dependabot.
 
-[Unreleased]: https://github.com/prohand/gladys-dyson/compare/v1.8.4...HEAD
+[Unreleased]: https://github.com/prohand/gladys-dyson/compare/v1.9.0...HEAD
+[1.9.0]: https://github.com/prohand/gladys-dyson/compare/v1.8.4...v1.9.0
 [1.8.4]: https://github.com/prohand/gladys-dyson/compare/v1.8.3...v1.8.4
 [1.8.3]: https://github.com/prohand/gladys-dyson/compare/v1.8.2...v1.8.3
 [1.8.2]: https://github.com/prohand/gladys-dyson/compare/v1.8.1...v1.8.2
