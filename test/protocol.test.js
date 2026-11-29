@@ -88,6 +88,10 @@ test('product types: families, revisions, and what is not a fan', () => {
     humidifier: false,
     airflow: true,
     angles: true,
+    oscillation: true,
+    tilt: false,
+    focus: false,
+    climateSensors: true,
     formaldehyde: true,
     picture: 'tower',
   });
@@ -95,11 +99,27 @@ test('product types: families, revisions, and what is not a fan', () => {
   assert.equal(describeModel('455').heater, true);
   assert.equal(describeModel('527e').heater, true);
   assert.equal(describeModel('358K').humidifier, true);
-  // Front / back airflow: the towers and desk fans only.
+  // Front / back airflow: the towers, desk fans and humidifiers.
   assert.equal(describeModel('527E').airflow, true);
-  assert.equal(describeModel('358').airflow, false);
+  assert.equal(describeModel('358').airflow, true);
+  assert.equal(describeModel('358K').airflow, true);
   assert.equal(describeModel('664').airflow, false);
   assert.equal(describeModel('475').airflow, false);
+  // The PC1 / HP1 keep their family's airflow until a device says otherwise.
+  assert.equal(describeModel('438M').airflow, true);
+  assert.equal(describeModel('527M').airflow, true);
+  assert.equal(describeModel('527M').angles, true);
+  // The Big+Quiet tilts instead of oscillating; the Hot+Cool Link focuses.
+  assert.equal(describeModel('664B').oscillation, false);
+  assert.equal(describeModel('664B').tilt, true);
+  assert.equal(describeModel('438').oscillation, true);
+  assert.equal(describeModel('455').focus, true);
+  assert.equal(describeModel('527').focus, false);
+  // The PC1 measures no temperature nor humidity.
+  assert.equal(describeModel('438M').climateSensors, false);
+  assert.equal(describeModel('438M').name, 'Purifier Cool PC1');
+  assert.equal(describeModel('527M').name, 'Purifier Hot+Cool HP1');
+  assert.equal(describeModel('438E').climateSensors, true);
   // Oscillation range: the towers only.
   assert.equal(describeModel('438').angles, true);
   assert.equal(describeModel('527E').angles, true);

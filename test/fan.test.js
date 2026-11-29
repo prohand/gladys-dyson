@@ -8,6 +8,7 @@ import {
   commandFor,
   featureKeyOf,
   featureKeys,
+  hasClimateReading,
   hasFormaldehydeReading,
   statesFromEnvironment,
   statesFromProductState,
@@ -20,6 +21,7 @@ const FORMALDEHYDE = describeModel('438K');
 const HOT_COOL = describeModel('527');
 const HUMIDIFY = describeModel('358');
 const LINK_HEATER = describeModel('455');
+const BIG_QUIET = describeModel('664');
 
 const byKey = (states) => Object.fromEntries(states.map(({ key, value }) => [key, value]));
 
@@ -327,20 +329,158 @@ test('a mode of the list is a power, auto or speed order', () => {
   assert.throws(() => commandFor(PURE, FEATURES.FAN_MODE, 9), /cannot be controlled/);
 });
 
-test('airflow direction: the towers only, front is forward', () => {
+test('airflow direction: towers, desk fans and humidifiers; front is forward', () => {
   assert.ok(featureKeys(PURE).includes(FEATURES.AIRFLOW_DIRECTION));
-  assert.ok(!featureKeys(HUMIDIFY).includes(FEATURES.AIRFLOW_DIRECTION));
+  assert.ok(featureKeys(HUMIDIFY).includes(FEATURES.AIRFLOW_DIRECTION));
   assert.ok(!featureKeys(LINK_HEATER).includes(FEATURES.AIRFLOW_DIRECTION));
+  assert.ok(!featureKeys(BIG_QUIET).includes(FEATURES.AIRFLOW_DIRECTION));
 
   const direction = (model, fdir) =>
     byKey(statesFromProductState(model, { fdir }))[FEATURES.AIRFLOW_DIRECTION];
   assert.equal(direction(PURE, 'ON'), AIRFLOW.FORWARD);
   assert.equal(direction(PURE, 'OFF'), AIRFLOW.REVERSE);
-  assert.equal(direction(HUMIDIFY, 'ON'), undefined);
+  assert.equal(direction(HUMIDIFY, 'OFF'), AIRFLOW.REVERSE);
+  assert.equal(direction(LINK_HEATER, 'ON'), undefined);
 
   assert.deepEqual(commandFor(PURE, FEATURES.AIRFLOW_DIRECTION, AIRFLOW.FORWARD), { fdir: 'ON' });
   assert.deepEqual(commandFor(PURE, FEATURES.AIRFLOW_DIRECTION, AIRFLOW.REVERSE), { fdir: 'OFF' });
-  assert.throws(() => commandFor(HUMIDIFY, FEATURES.AIRFLOW_DIRECTION, 1), /cannot be controlled/);
+  assert.deepEqual(commandFor(HUMIDIFY, FEATURES.AIRFLOW_DIRECTION, 1), { fdir: 'OFF' });
+  assert.throws(
+    () => commandFor(LINK_HEATER, FEATURES.AIRFLOW_DIRECTION, 1),
+    /cannot be controlled/,
+  );
+});
+
+test('Big+Quiet: a tilt list instead of the oscillation switch', () => {
+  const keys = featureKeys(BIG_QUIET);
+  assert.ok(keys.includes(FEATURES.TILT));
+  assert.ok(!keys.includes(FEATURES.OSCILLATION), 'no oson on the Big+Quiet');
+  assert.ok(!featureKeys(PURE).includes(FEATURES.TILT));
+
+  const device = buildDevice(createFakeGladys(), { serial: 'S', name: 'x' }, BIG_QUIET, 'fr');
+  const tilt = device.features.find((f) => f.external_id.endsWith(':tilt'));
+  assert.equal(`${tilt.category}/${tilt.type}`, 'text/select');
+  assert.equal(tilt.name, 'Inclinaison');
+  assert.deepEqual(
+    tilt.supported_options,
+    [
+      { value: '0', label: '0°' },
+      { value: '25', label: '25°' },
+      { value: '50', label: '50°' },
+      { value: 'breeze', label: 'Brise' },
+    ],
+    'the labels follow the language of the feature names',
+  );
+
+  const tiltIn = (values) =>
+    statesFromProductState(BIG_QUIET, values).find(({ key }) => key === FEATURES.TILT)?.text;
+  assert.equal(tiltIn({ oton: 'OFF', anct: 'CUST', otal: '0025', otau: '0025' }), '25');
+  assert.equal(tiltIn({ oton: 'ON', anct: 'BRZE', otal: '0359', otau: '0359' }), 'breeze');
+  assert.equal(tiltIn({ anct: 'CUST', otal: '0000', otau: '0050' }), undefined, 'a range');
+  assert.equal(tiltIn({ fpwr: 'ON' }), undefined, 'not in this message');
+  assert.equal(
+    statesFromProductState(BIG_QUIET, { oson: 'ON' }).some(
+      ({ key }) => key === FEATURES.OSCILLATION,
+    ),
+    false,
+  );
+
+  assert.deepEqual(commandFor(BIG_QUIET, FEATURES.TILT, '50'), {
+    oton: 'OFF',
+    anct: 'CUST',
+    otal: '0050',
+    otau: '0050',
+  });
+  assert.deepEqual(commandFor(BIG_QUIET, FEATURES.TILT, 'breeze'), {
+    oton: 'ON',
+    anct: 'BRZE',
+    otal: '0359',
+    otau: '0359',
+  });
+  assert.throws(() => commandFor(BIG_QUIET, FEATURES.TILT, '33'), /cannot be controlled/);
+  assert.throws(() => commandFor(BIG_QUIET, FEATURES.OSCILLATION, 1), /cannot be controlled/);
+  assert.throws(() => commandFor(PURE, FEATURES.TILT, '0'), /cannot be controlled/);
+});
+
+test('Hot+Cool Link: the jet focus switch', () => {
+  assert.ok(featureKeys(LINK_HEATER).includes(FEATURES.FOCUS));
+  assert.ok(!featureKeys(HOT_COOL).includes(FEATURES.FOCUS), 'the 527 has front / back');
+  const focus = (ffoc) => byKey(statesFromProductState(LINK_HEATER, { ffoc }))[FEATURES.FOCUS];
+  assert.equal(focus('ON'), 1);
+  assert.equal(focus('OFF'), 0);
+  assert.deepEqual(commandFor(LINK_HEATER, FEATURES.FOCUS, 1), { ffoc: 'ON' });
+  assert.deepEqual(commandFor(LINK_HEATER, FEATURES.FOCUS, 0), { ffoc: 'OFF' });
+  assert.throws(() => commandFor(HOT_COOL, FEATURES.FOCUS, 1), /cannot be controlled/);
+});
+
+test('Humidify+Cool: auto humidity, target humidity, water hardness', () => {
+  const keys = featureKeys(HUMIDIFY);
+  for (const key of [FEATURES.AUTO_HUMIDITY, FEATURES.TARGET_HUMIDITY, FEATURES.WATER_HARDNESS]) {
+    assert.ok(keys.includes(key), key);
+    assert.ok(!featureKeys(PURE).includes(key), key);
+  }
+  const device = buildDevice(createFakeGladys(), { serial: 'S', name: 'x' }, HUMIDIFY, 'de');
+  const option = (key) =>
+    device.features.find((f) => f.external_id.endsWith(`:${key}`)).supported_options;
+  const targets = option(FEATURES.TARGET_HUMIDITY);
+  assert.equal(targets.length, 41, 'every percent from 30 to 70');
+  assert.deepEqual(
+    [targets[0], targets.at(-1)],
+    [
+      { value: '30', label: '30 %' },
+      { value: '70', label: '70 %' },
+    ],
+  );
+  assert.deepEqual(
+    option(FEATURES.WATER_HARDNESS).map((o) => `${o.value}:${o.label}`),
+    ['soft:Weich', 'medium:Mittel', 'hard:Hart'],
+  );
+
+  const states = statesFromProductState(HUMIDIFY, { haut: 'ON', humt: '0050', wath: '1350' });
+  assert.deepEqual(
+    states.map(({ key, value, text }) => [key, value ?? text]),
+    [
+      [FEATURES.AUTO_HUMIDITY, 1],
+      [FEATURES.TARGET_HUMIDITY, '50'],
+      [FEATURES.WATER_HARDNESS, 'medium'],
+    ],
+  );
+  assert.deepEqual(
+    statesFromProductState(HUMIDIFY, { humt: '0045', wath: '9999' }).map(({ key, text }) => [
+      key,
+      text,
+    ]),
+    [[FEATURES.TARGET_HUMIDITY, '45']],
+    'any target the device takes is an entry; an unknown hardness is not',
+  );
+  assert.deepEqual(statesFromProductState(HUMIDIFY, { humt: '0080' }), []);
+
+  assert.deepEqual(commandFor(HUMIDIFY, FEATURES.AUTO_HUMIDITY, 1), { haut: 'ON' });
+  assert.deepEqual(
+    commandFor(HUMIDIFY, FEATURES.TARGET_HUMIDITY, '60'),
+    { haut: 'OFF', humt: '0060' },
+    'a target means this humidity: the automatic one is turned off',
+  );
+  assert.deepEqual(commandFor(HUMIDIFY, FEATURES.WATER_HARDNESS, 'hard'), { wath: '0675' });
+  assert.throws(() => commandFor(HUMIDIFY, FEATURES.TARGET_HUMIDITY, 80), /cannot be controlled/);
+  assert.throws(() => commandFor(HUMIDIFY, FEATURES.WATER_HARDNESS, 'x'), /cannot be controlled/);
+  assert.throws(() => commandFor(PURE, FEATURES.AUTO_HUMIDITY, 1), /cannot be controlled/);
+});
+
+test('PC1 (438M) and HP1 (527M): their family features, no announced climate sensor on the PC1', () => {
+  const pc1Model = describeModel('438M');
+  const pc1 = featureKeys(pc1Model);
+  assert.ok(!pc1.includes(FEATURES.TEMPERATURE), 'added at the first reading (manager)');
+  assert.ok(!pc1.includes(FEATURES.HUMIDITY));
+  assert.ok(pc1.includes(FEATURES.PM25));
+  assert.ok(featureKeys({ ...pc1Model, climateSensors: true }).includes(FEATURES.TEMPERATURE));
+  for (const key of [FEATURES.AIRFLOW_DIRECTION, FEATURES.OSCILLATION_ANGLE]) {
+    assert.ok(pc1.includes(key), `${key}: kept until a device says otherwise`);
+    assert.ok(featureKeys(describeModel('527M')).includes(key), key);
+  }
+  assert.ok(featureKeys(describeModel('527M')).includes(FEATURES.TEMPERATURE));
+  assert.equal(hasClimateReading({ tact: '2950' }), true);
+  assert.equal(hasClimateReading({ hact: 'OFF', tact: 'INIT', p25r: '0004' }), false);
 });
 
 test('fan lists use the Gladys FAN types, oscillation and night mode are switches', () => {

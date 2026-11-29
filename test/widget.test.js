@@ -620,9 +620,13 @@ test('controls widget: the second button follows the model', () => {
   assert.deepEqual(validateWidgetContent(humidifier), []);
   const humidification = buttonOf(humidifier, 'humidification');
   assert.equal(humidification.style, 'secondary');
+  assert.deepEqual(
+    humidification.action.fields.map((field) => field.key),
+    ['humidification', 'auto_humidity', 'target_humidity', 'water_hardness'],
+  );
   assert.deepEqual(humidification.action.fields[0].default, false);
   const fields = fieldsOf(buttonOf(humidifier, 'ventilation'));
-  assert.deepEqual(Object.keys(fields), ['speed', 'oscillation', 'sleep_timer']);
+  assert.deepEqual(Object.keys(fields), ['speed', 'oscillation', 'airflow', 'sleep_timer']);
   assert.deepEqual([fields.oscillation.type, fields.oscillation.default], ['boolean', false]);
   assert.equal(fields.sleep_timer.default, 'off', 'no timer runs');
   assert.ok(!rowsOf(humidifier).some(([label]) => label === 'Night mode'), 'off: no row');
@@ -806,6 +810,116 @@ test('a form goes to the device in one order, from the state at the tap', async 
   assert.equal(FORM_FIELDS.TARGET_TEMPERATURE, 'target_temperature');
 });
 
+test('controls widget of a Big+Quiet: the tilt instead of the oscillation', () => {
+  const content = controlsOf({
+    ...PURE_INFO,
+    model: describeModel('664'),
+    productState: { fpwr: 'ON', auto: 'ON', oton: 'ON', anct: 'BRZE', otal: '0359', otau: '0359' },
+  });
+  assert.deepEqual(validateWidgetContent(content), []);
+  const rows = rowsOf(content);
+  assert.ok(!rows.some(([label]) => label === 'Oscillation'));
+  assert.deepEqual(rows.find(([label]) => label === 'Tilt')[1], {
+    en: 'Breeze',
+    fr: 'Brise',
+    de: 'Brise',
+    es: 'Brisa',
+  });
+  const fields = fieldsOf(buttonOf(content, 'ventilation'));
+  assert.deepEqual(Object.keys(fields), ['speed', 'tilt', 'sleep_timer']);
+  assert.deepEqual(
+    [fields.tilt.default, fields.tilt.options.map((o) => o.value)],
+    ['breeze', ['0', '25', '50', 'breeze']],
+  );
+
+  const tilted = { fpwr: 'ON', oton: 'ON', anct: 'BRZE', otal: '0359', otau: '0359' };
+  const send = (values) => ventilationCommand(describeModel('664'), tilted, values);
+  assert.deepEqual(send({ tilt: 'breeze' }), {}, 'as it opened');
+  assert.deepEqual(send({ tilt: '25' }), { oton: 'OFF', anct: 'CUST', otal: '0025', otau: '0025' });
+  assert.deepEqual(send({ oscillation: true }), {}, 'no oscillation on the Big+Quiet');
+});
+
+test('controls widget of a Hot+Cool Link: the jet focus takes the airflow slot', () => {
+  const content = controlsOf({
+    ...PURE_INFO,
+    model: describeModel('455'),
+    productState: { fmod: 'FAN', fnsp: '0004', oson: 'OFF', ffoc: 'ON', hmod: 'OFF' },
+  });
+  assert.deepEqual(validateWidgetContent(content), []);
+  assert.deepEqual(rowsOf(content).find(([label]) => label === 'Airflow')[1], {
+    en: 'Focused',
+    fr: 'Concentré',
+    de: 'Gebündelt',
+    es: 'Concentrado',
+  });
+  const fields = fieldsOf(buttonOf(content, 'ventilation'));
+  assert.deepEqual(Object.keys(fields), ['speed', 'oscillation', 'focus', 'sleep_timer']);
+  assert.equal(fields.focus.default, 'focused');
+  assert.deepEqual(
+    ventilationCommand(describeModel('455'), { ffoc: 'ON' }, { focus: 'diffused' }),
+    { ffoc: 'OFF' },
+  );
+  assert.deepEqual(
+    ventilationCommand(describeModel('455'), { ffoc: 'ON' }, { focus: 'focused' }),
+    {},
+  );
+});
+
+test('controls widget of a humidifier: the humidity it aims for, and its form', () => {
+  const humidifier = describeModel('358');
+  const state = { fpwr: 'ON', hume: 'HUMD', haut: 'OFF', humt: '0045', rect: '0050', wath: '2025' };
+  const content = controlsOf({ ...PURE_INFO, model: humidifier, productState: state });
+  assert.deepEqual(validateWidgetContent(content), []);
+  assert.equal(rowsOf(content).find(([label]) => label === 'Humidification')[1], '45 %');
+  const auto = controlsOf({
+    ...PURE_INFO,
+    model: humidifier,
+    productState: { ...state, haut: 'ON' },
+  });
+  assert.deepEqual(rowsOf(auto).find(([label]) => label === 'Humidification')[1], {
+    en: 'Auto · 50 %',
+    fr: 'Auto · 50 %',
+    de: 'Auto · 50 %',
+    es: 'Auto · 50 %',
+  });
+
+  const form = fieldsOf(buttonOf(content, 'humidification'));
+  assert.deepEqual(
+    Object.values(form).map((field) => [field.key, field.default]),
+    [
+      ['humidification', true],
+      ['auto_humidity', false],
+      ['target_humidity', 45],
+      ['water_hardness', 'soft'],
+    ],
+  );
+  assert.deepEqual(
+    [form.target_humidity.type, form.target_humidity.min, form.target_humidity.max],
+    ['number', 30, 70],
+    'any target the device takes',
+  );
+
+  const send = (values) => humidificationCommand(humidifier, state, values);
+  const asOpened = {
+    humidification: true,
+    auto_humidity: false,
+    target_humidity: 45,
+    water_hardness: 'soft',
+  };
+  assert.deepEqual(send(asOpened), {}, 'as it opened');
+  assert.deepEqual(send({ ...asOpened, target_humidity: 60, water_hardness: 'hard' }), {
+    humt: '0060',
+    wath: '0675',
+  });
+  assert.deepEqual(send({ ...asOpened, auto_humidity: true }), { haut: 'ON' });
+  assert.deepEqual(
+    send({ ...asOpened, auto_humidity: true, target_humidity: 60 }),
+    { humt: '0060', haut: 'ON' },
+    'the manual target kept for later, the automatic one in use',
+  );
+  assert.deepEqual(send({ ...asOpened, target_humidity: 90, water_hardness: 'x' }), {});
+});
+
 // The core renders a widget in its reader's language, English as fallback:
 // every text the integration writes carries the four Gladys languages.
 const LANGUAGES = ['en', 'fr', 'de', 'es'];
@@ -840,6 +954,21 @@ test('every widget text is in English, French, German and Spanish', async () => 
       sleepTimerEndsAt: null,
     }),
     controlsOf({ ...PURE_INFO, status: { transport: 'cloud', degraded: true } }),
+    controlsOf({
+      ...PURE_INFO,
+      model: describeModel('664'),
+      productState: { fpwr: 'ON', anct: 'CUST', otal: '0025', otau: '0025' },
+    }),
+    controlsOf({
+      ...PURE_INFO,
+      model: describeModel('455'),
+      productState: { fmod: 'FAN', ffoc: 'OFF', hmod: 'HEAT', hmax: '2950' },
+    }),
+    controlsOf({
+      ...PURE_INFO,
+      model: describeModel('358K'),
+      productState: { fpwr: 'ON', hume: 'HUMD', haut: 'ON', wath: '1350', humt: '0040' },
+    }),
   ];
   const toasts = [
     await handleWidgetAction(dysonWith(PURE_INFO), {

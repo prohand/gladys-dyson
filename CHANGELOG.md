@@ -35,6 +35,27 @@ becomes the notes of the version's GitHub Release.
   scene that checks this switch now sees it go off when the device is turned
   off. Link models already worked this way.
 
+### Added
+
+- Big+Quiet: a **Tilt** list (0°, 25°, 50°, breeze), in the device and in the
+  ventilation form of the controls widget.
+- Pure Hot+Cool Link: a **Focus mode** switch (focused or diffused jet), in the
+  device and as the airflow of the ventilation form.
+- Humidify+Cool: the front / back **airflow direction**, **auto humidity**, a
+  **target humidity** list (every percent from 30 to 70 %) and the **water
+  hardness**, in the device and in the widget's humidification form.
+- Purifier Cool PC1 (438M) and Purifier Hot+Cool HP1 (527M) are named as
+  such. The PC1 is not known to measure temperature and humidity: like the
+  formaldehyde, they come with its first reading, and a PC1 added before
+  keeps them.
+
+### Removed
+
+- Big+Quiet: the **Oscillation** switch, which it never had (it tilts, there
+  is no `oson` to set). After **Update** in the Discover tab, the switch and
+  its history are gone: a scene that used it never moved the device, and has
+  to use the new **Tilt** list instead.
+
 ## [1.8.4] - 2026-11-17
 
 ### Changed

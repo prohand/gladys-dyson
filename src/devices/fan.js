@@ -11,7 +11,10 @@
 // the airflow direction. Oscillation and night mode stay on/off switches: the
 // fan rock / wind settings render as two-entry lists, clumsier than a toggle.
 // The oscillation angle (45° / 90° / 180° / 350°, like the Dyson app) is a
-// `text` / `select` list, the only Gladys list with labels of our own.
+// `text` / `select` list, the only Gladys list with labels of our own; so are
+// the Big+Quiet tilt, the humidity target (no Gladys type for a humidity
+// setpoint) and the water hardness. Their labels follow the feature names'
+// language.
 //
 // Controls have `has_feedback: true`: a command only SENDS the change, and the
 // STATE-CHANGE the device answers with is what Gladys displays. A command the
@@ -56,6 +59,11 @@ export const FEATURES = {
   FAN_MODE: 'fan-mode',
   AIRFLOW_DIRECTION: 'airflow-direction',
   OSCILLATION_ANGLE: 'oscillation-angle',
+  TILT: 'tilt',
+  FOCUS: 'focus',
+  AUTO_HUMIDITY: 'auto-humidity',
+  TARGET_HUMIDITY: 'target-humidity',
+  WATER_HARDNESS: 'water-hardness',
 };
 
 export const SPEED_MIN = 1;
@@ -80,6 +88,22 @@ export const OSCILLATION_ANGLES = [45, 90, 180, 350];
 // The device takes angles from 5 to 355 (180 is straight ahead).
 const ANGLE_MIN = 5;
 const ANGLE_MAX = 355;
+
+// The Big+Quiet tilt: three angles, or the breeze (`0359` on both bounds).
+// Option values are stored by Gladys and the scenes: never change one.
+export const TILTS = ['0', '25', '50', 'breeze'];
+const TILT_BREEZE = '0359';
+
+// The humidity targets the device takes, every percent from 30 to 70: a
+// target set elsewhere is always an entry of the list. The water hardness is
+// stored by the device as the interval of its deep clean cycle.
+export const TARGET_HUMIDITY_MIN = 30;
+export const TARGET_HUMIDITY_MAX = 70;
+export const TARGET_HUMIDITIES = Array.from(
+  { length: TARGET_HUMIDITY_MAX - TARGET_HUMIDITY_MIN + 1 },
+  (_, index) => TARGET_HUMIDITY_MIN + index,
+);
+export const WATER_HARDNESS = { soft: '2025', medium: '1350', hard: '0675' };
 
 /** The languages the feature names are written in. */
 export const FEATURE_NAME_LANGUAGES = ['en', 'fr', 'de', 'es'];
@@ -158,6 +182,66 @@ const DEFINITIONS = {
           value: String(angle),
           label: `${angle}°`,
         })),
+      },
+    ),
+  // A text state has no history in Gladys.
+  [FEATURES.TILT]: () =>
+    control(
+      { en: 'Tilt', fr: 'Inclinaison', de: 'Neigung', es: 'Inclinación' },
+      CATEGORIES.TEXT,
+      TYPES.TEXT.SELECT,
+      0,
+      50,
+      {
+        keep_history: false,
+        supported_options: TILTS.map((tilt) => ({
+          value: tilt,
+          label:
+            tilt === 'breeze'
+              ? { en: 'Breeze', fr: 'Brise', de: 'Brise', es: 'Brisa' }
+              : `${tilt}°`,
+        })),
+      },
+    ),
+  // On: the focused jet; off: the diffused one.
+  [FEATURES.FOCUS]: () =>
+    binary({ en: 'Focus mode', fr: 'Mode focus', de: 'Fokusmodus', es: 'Modo enfoque' }),
+  [FEATURES.AUTO_HUMIDITY]: () =>
+    binary({
+      en: 'Auto humidity',
+      fr: 'Humidité auto',
+      de: 'Automatische Feuchte',
+      es: 'Humedad automática',
+    }),
+  [FEATURES.TARGET_HUMIDITY]: () =>
+    control(
+      { en: 'Target humidity', fr: 'Humidité cible', de: 'Zielfeuchte', es: 'Humedad objetivo' },
+      CATEGORIES.TEXT,
+      TYPES.TEXT.SELECT,
+      TARGET_HUMIDITY_MIN,
+      TARGET_HUMIDITY_MAX,
+      {
+        keep_history: false,
+        supported_options: TARGET_HUMIDITIES.map((humidity) => ({
+          value: String(humidity),
+          label: `${humidity} %`,
+        })),
+      },
+    ),
+  [FEATURES.WATER_HARDNESS]: () =>
+    control(
+      { en: 'Water hardness', fr: "Dureté de l'eau", de: 'Wasserhärte', es: 'Dureza del agua' },
+      CATEGORIES.TEXT,
+      TYPES.TEXT.SELECT,
+      0,
+      2,
+      {
+        keep_history: false,
+        supported_options: [
+          { value: 'soft', label: { en: 'Soft', fr: 'Douce', de: 'Weich', es: 'Blanda' } },
+          { value: 'medium', label: { en: 'Medium', fr: 'Moyenne', de: 'Mittel', es: 'Media' } },
+          { value: 'hard', label: { en: 'Hard', fr: 'Dure', de: 'Hart', es: 'Dura' } },
+        ],
       },
     ),
   [FEATURES.AIRFLOW_DIRECTION]: () =>
@@ -311,21 +395,36 @@ const DEFINITIONS = {
  */
 export function featureKeys(model) {
   const keys = [FEATURES.POWER, FEATURES.FAN_MODE, FEATURES.SPEED, FEATURES.AUTO];
-  keys.push(FEATURES.OSCILLATION);
+  if (model.oscillation) {
+    keys.push(FEATURES.OSCILLATION);
+  }
   if (model.angles) {
     keys.push(FEATURES.OSCILLATION_ANGLE);
+  }
+  if (model.tilt) {
+    keys.push(FEATURES.TILT);
   }
   keys.push(FEATURES.NIGHT_MODE);
   if (model.airflow) {
     keys.push(FEATURES.AIRFLOW_DIRECTION);
   }
+  if (model.focus) {
+    keys.push(FEATURES.FOCUS);
+  }
   if (model.heater) {
     keys.push(FEATURES.HEATING, FEATURES.TARGET_TEMPERATURE);
   }
   if (model.humidifier) {
-    keys.push(FEATURES.HUMIDIFICATION);
+    keys.push(
+      FEATURES.HUMIDIFICATION,
+      FEATURES.AUTO_HUMIDITY,
+      FEATURES.TARGET_HUMIDITY,
+      FEATURES.WATER_HARDNESS,
+    );
   }
-  keys.push(FEATURES.TEMPERATURE, FEATURES.HUMIDITY);
+  if (model.climateSensors) {
+    keys.push(FEATURES.TEMPERATURE, FEATURES.HUMIDITY);
+  }
   if (model.protocol === 'pure') {
     keys.push(FEATURES.PM25, FEATURES.PM10, FEATURES.VOC, FEATURES.NO2);
   } else {
@@ -370,9 +469,18 @@ export function buildDevice(gladys, dysonDevice, model, language = 'en') {
     ],
     features: featureKeys(model).map((key) => {
       const definition = DEFINITIONS[key]();
+      const localized = (text) => (typeof text === 'string' ? text : (text[lang] ?? text.en));
       return {
         ...definition,
-        name: definition.name[lang] ?? definition.name.en,
+        name: localized(definition.name),
+        ...(definition.supported_options
+          ? {
+              supported_options: definition.supported_options.map((option) => ({
+                ...option,
+                label: localized(option.label),
+              })),
+            }
+          : {}),
         external_id: ids.feature(key),
       };
     }),
@@ -462,6 +570,43 @@ export function oscillationAngleOf(state) {
 }
 
 /**
+ * The tilt the Big+Quiet is set to, as an option value.
+ * @param {object} state flat product state, as complete as known
+ * @returns {string|null} "0", "25", "50", "breeze", or null for a tilt range
+ */
+export function tiltOf(state) {
+  if (state.anct === 'BRZE' || state.otal === TILT_BREEZE || state.otau === TILT_BREEZE) {
+    return 'breeze';
+  }
+  const low = readNumber(state.otal);
+  if (low === null || readNumber(state.otau) !== low || !TILTS.includes(String(low))) {
+    return null;
+  }
+  return String(low);
+}
+
+/** The STATE-SET of a tilt: a fixed angle (both bounds), or the breeze. */
+function tiltCommand(tilt) {
+  if (tilt === 'breeze') {
+    return { oton: 'ON', anct: 'BRZE', otal: TILT_BREEZE, otau: TILT_BREEZE };
+  }
+  const angle = pad4(Number(tilt));
+  return { oton: 'OFF', anct: 'CUST', otal: angle, otau: angle };
+}
+
+/** "0045" -> "45", null outside 30-70 %. */
+export function targetHumidityOf(state) {
+  const target = readNumber(state.humt);
+  return TARGET_HUMIDITIES.includes(target) ? String(target) : null;
+}
+
+/** "1350" -> "medium", null for a value the app does not offer. */
+export function waterHardnessOf(state) {
+  const entry = Object.entries(WATER_HARDNESS).find(([, value]) => value === state.wath);
+  return entry ? entry[0] : null;
+}
+
+/**
  * The STATE-SET of an oscillation width: a range of that width around the
  * current centre, the way the Dyson app sets a preset on a 438. `ancp` CUST
  * makes the device use osal / osau. Choosing a width starts the oscillation.
@@ -513,14 +658,22 @@ export function statesFromProductState(model, values, state = values) {
   // "AUTO" while the auto mode drives the fan: no speed to show.
   add(FEATURES.SPEED, readNumber(values.fnsp));
   // The 2021+ models say OION / OIOF instead of ON / OFF.
-  add(
-    FEATURES.OSCILLATION,
-    values.oson === 'ON' || values.oson === 'OION'
-      ? 1
-      : values.oson === 'OFF' || values.oson === 'OIOF'
-        ? 0
-        : null,
-  );
+  if (model.oscillation) {
+    add(
+      FEATURES.OSCILLATION,
+      values.oson === 'ON' || values.oson === 'OION'
+        ? 1
+        : values.oson === 'OFF' || values.oson === 'OIOF'
+          ? 0
+          : null,
+    );
+  }
+  if (model.tilt && ['anct', 'otal', 'otau'].some((key) => values[key] !== undefined)) {
+    const tilt = tiltOf(state);
+    if (tilt !== null) {
+      states.push({ key: FEATURES.TILT, text: tilt });
+    }
+  }
   add(FEATURES.NIGHT_MODE, onOff(values.nmod));
   add(FEATURES.FAN_MODE, fanModeOf(model, state));
   if (model.angles && ['ancp', 'osal', 'osau'].some((key) => values[key] !== undefined)) {
@@ -539,8 +692,20 @@ export function statesFromProductState(model, values, state = values) {
     add(FEATURES.HEATING, values.hmod === 'HEAT' ? 1 : values.hmod === 'OFF' ? 0 : null);
     add(FEATURES.TARGET_TEMPERATURE, kelvinTenthsToCelsius(values.hmax));
   }
+  if (model.focus) {
+    add(FEATURES.FOCUS, onOff(values.ffoc));
+  }
   if (model.humidifier) {
     add(FEATURES.HUMIDIFICATION, values.hume === 'HUMD' ? 1 : values.hume === 'OFF' ? 0 : null);
+    add(FEATURES.AUTO_HUMIDITY, onOff(values.haut));
+    const target = values.humt === undefined ? null : targetHumidityOf(state);
+    if (target !== null) {
+      states.push({ key: FEATURES.TARGET_HUMIDITY, text: target });
+    }
+    const hardness = values.wath === undefined ? null : waterHardnessOf(state);
+    if (hardness !== null) {
+      states.push({ key: FEATURES.WATER_HARDNESS, text: hardness });
+    }
   }
   return states;
 }
@@ -550,6 +715,14 @@ export function statesFromProductState(model, values, state = values) {
 // below PM2.5): used only by a firmware without the new ones. Chosen by
 // presence: "INIT" in the new field is no reading, not a reason to fall back.
 const pick = (values, key, legacy) => (values[key] !== undefined ? values[key] : values[legacy]);
+
+/**
+ * Whether sensor data carries a temperature or humidity reading: the PC1
+ * (438M) is not known to measure them (models.js), its data says.
+ */
+export function hasClimateReading(values) {
+  return readNumber(values.tact) !== null || readNumber(values.hact) !== null;
+}
 
 /**
  * Whether sensor data carries a formaldehyde reading. The product type does not
@@ -632,10 +805,41 @@ export function commandFor(model, key, value, current = {}) {
       return link ? { fmod: 'FAN', fnsp: speed } : { fpwr: 'ON', auto: 'OFF', fnsp: speed };
     }
     case FEATURES.OSCILLATION:
+      if (!model.oscillation) {
+        break;
+      }
       if (current.oson === 'OION' || current.oson === 'OIOF') {
         return { oson: on ? 'OION' : 'OIOF' };
       }
       return { oson: on ? 'ON' : 'OFF' };
+    case FEATURES.TILT:
+      if (model.tilt && TILTS.includes(String(value))) {
+        return tiltCommand(String(value));
+      }
+      break;
+    case FEATURES.FOCUS:
+      if (model.focus) {
+        return { ffoc: on ? 'ON' : 'OFF' };
+      }
+      break;
+    case FEATURES.AUTO_HUMIDITY:
+      if (model.humidifier) {
+        return { haut: on ? 'ON' : 'OFF' };
+      }
+      break;
+    case FEATURES.TARGET_HUMIDITY: {
+      // A target means "this humidity": the automatic one is turned off.
+      const target = Math.round(Number(value));
+      if (model.humidifier && target >= TARGET_HUMIDITY_MIN && target <= TARGET_HUMIDITY_MAX) {
+        return { haut: 'OFF', humt: pad4(target) };
+      }
+      break;
+    }
+    case FEATURES.WATER_HARDNESS:
+      if (model.humidifier && WATER_HARDNESS[value] !== undefined) {
+        return { wath: WATER_HARDNESS[value] };
+      }
+      break;
     case FEATURES.NIGHT_MODE:
       return { nmod: on ? 'ON' : 'OFF' };
     case FEATURES.OSCILLATION_ANGLE: {
