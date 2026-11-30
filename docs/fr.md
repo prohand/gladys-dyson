@@ -248,10 +248,14 @@ La liste des modes et le curseur de vitesse sont aussi dans une boîte
 
 ## Boutons
 
+Un message en vert indique que le bouton a fait son travail ; un message en
+rouge dit ce qui a échoué et quoi faire.
+
 - **Recevoir un code** / **Valider le code** : connexion au compte Dyson.
 - **Tester la connexion** : relit la liste des appareils du compte et affiche,
   pour chacun, le chemin utilisé (local, cloud Dyson, injoignable) et, en cas
-  de secours, pourquoi.
+  de secours, pourquoi. En rouge quand le compte n'est pas connecté, n'a aucun
+  appareil pris en charge, ou qu'un appareil ne répond pas.
 - **Se déconnecter** : supprime le jeton et la liste des appareils gardés par
   l'intégration. Les appareils restent dans Gladys.
 

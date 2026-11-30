@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { ANSWER_TIMEOUT_MS, createDysonManager } from '../src/dyson/manager.js';
 import { DysonCloudError } from '../src/dyson/cloud.js';
+import { ActionFailure } from '../src/capabilities/actions.js';
 import { FEATURES } from '../src/devices/fan.js';
 import { createFakeGladys } from './helpers/fakeGladys.js';
 import { createFakeMqtt, createFakeTimers, flush } from './helpers/fakeMqtt.js';
@@ -31,6 +32,17 @@ function setup({ store = createMemoryStore(), devices, decide, now = () => 1000 
     onDeviceChange: () => gladys.requestWidgetRefresh('dyson_air'),
   });
   return { gladys, cloud, mqtt, timers, store, manager };
+}
+
+// A button of the Configuration screen that failed: its red message, in
+// every language.
+async function failure(promise) {
+  const err = await promise.then(
+    () => assert.fail('the action should have failed'),
+    (error) => error,
+  );
+  assert.ok(err instanceof ActionFailure, `not an ActionFailure: ${err}`);
+  return err.message;
 }
 
 // Sign in with the e-mailed code, like the user does from the Configuration
@@ -85,12 +97,12 @@ test('sign-in: code requested, validated, token saved, devices discovered', asyn
   assert.equal(gladys.lastStatus().connected, true);
 });
 
-test('a wrong code is said in every language, nothing saved', async () => {
+test('a wrong code fails in every language, nothing saved', async () => {
   const { store, manager } = setup();
   await manager.start(ACCOUNT_CONFIG);
   await manager.requestCode();
 
-  const message = await manager.verifyCode('000000');
+  const message = await failure(manager.verifyCode('000000'));
 
   assert.match(message.en, /refused the code or the password/);
   assert.match(message.fr, /refusé le code ou le mot de passe/);
@@ -105,7 +117,7 @@ test('too many attempts say to wait, in every language', async () => {
   await manager.requestCode();
   cloud.verifyError = new DysonCloudError('HTTP 429', { status: 429, code: 'rejected' });
 
-  const message = await manager.verifyCode('123456');
+  const message = await failure(manager.verifyCode('123456'));
 
   assert.match(message.en, /too many attempts/);
   assert.match(message.fr, /trop de tentatives/);
@@ -119,7 +131,7 @@ test('an answer without a token is not blamed on the password', async () => {
   await manager.requestCode();
   cloud.verifyError = new DysonCloudError('Dyson cloud did not return a token');
 
-  const message = await manager.verifyCode('123456');
+  const message = await failure(manager.verifyCode('123456'));
 
   assert.match(message.en, /unexpected answer/);
   assert.doesNotMatch(message.en, /password/);
@@ -130,7 +142,7 @@ test('a refused password with a space at an edge says so, without showing it', a
   await manager.start({ ...ACCOUNT_CONFIG, password: 'secret-pw ' });
   await manager.requestCode();
 
-  const message = await manager.verifyCode('000000');
+  const message = await failure(manager.verifyCode('000000'));
 
   assert.match(message.en, /starts or ends with a space/);
   assert.match(message.fr, /commence ou finit par un espace/);
@@ -145,7 +157,69 @@ test('validating without a pending code asks for one first', async () => {
   const { manager } = setup();
   await manager.start(ACCOUNT_CONFIG);
 
-  assert.match((await manager.verifyCode('123456')).en, /Receive a code/);
+  assert.match((await failure(manager.verifyCode('123456'))).en, /Receive a code/);
+});
+
+test('an empty code says where to type it, nothing sent', async () => {
+  const { cloud, manager } = setup();
+  await manager.start(ACCOUNT_CONFIG);
+  await manager.requestCode();
+
+  const message = await failure(manager.verifyCode('  '));
+
+  assert.match(message.en, /in "Code received by e-mail"/);
+  assert.match(message.fr, /dans « Code reçu par e-mail »/);
+  assert.match(message.de, /unter „Per E-Mail erhaltener Code“/);
+  assert.match(message.es, /en «Código recibido por correo electrónico»/);
+  assert.equal(cloud.calls.filter((c) => c.method === 'verifyCode').length, 0);
+  assert.equal((await failure(manager.verifyCode(undefined))).en, message.en);
+});
+
+test('a Dyson cloud that does not answer the code fails in every language', async () => {
+  const { cloud, store, manager } = setup();
+  await manager.start(ACCOUNT_CONFIG);
+  await manager.requestCode();
+  cloud.verifyError = new DysonCloudError('Dyson cloud unreachable (fetch failed)', {
+    code: 'unreachable',
+  });
+
+  const message = await failure(manager.verifyCode('123456'));
+
+  assert.match(message.en, /did not answer/);
+  assert.match(message.fr, /n'a pas répondu/);
+  assert.match(message.de, /nicht geantwortet/);
+  assert.match(message.es, /no ha respondido/);
+  assert.equal(store.data.challengeId, 'challenge-1', 'the code can be tried again');
+});
+
+test('a code Dyson does not send fails in every language, nothing saved', async () => {
+  const { cloud, store, manager } = setup();
+  await manager.start(ACCOUNT_CONFIG);
+
+  cloud.requestError = new DysonCloudError('HTTP 429', { status: 429, code: 'rejected' });
+  assert.match((await failure(manager.requestCode())).fr, /trop de tentatives/);
+
+  cloud.requestError = new DysonCloudError('Dyson account status: UNREGISTERED', {
+    code: 'rejected',
+  });
+  const refused = await failure(manager.requestCode());
+  assert.match(refused.en, /refused to send a code/);
+  assert.match(refused.fr, /refusé d'envoyer un code/);
+  assert.match(refused.de, /abgelehnt, einen Code/);
+  assert.match(refused.es, /negado a enviar un código/);
+
+  cloud.requestError = new DysonCloudError('down', { code: 'unreachable' });
+  assert.match((await failure(manager.requestCode())).de, /nicht geantwortet/);
+
+  assert.equal(store.data.challengeId, undefined);
+});
+
+test('a code asked before the e-mail is saved fails', async () => {
+  const { cloud, manager } = setup();
+  await manager.start({});
+
+  assert.match((await failure(manager.requestCode())).en, /e-mail and password/);
+  assert.equal(cloud.calls.length, 0);
 });
 
 test('an expired code is not sent', async () => {
@@ -155,7 +229,7 @@ test('an expired code is not sent', async () => {
   await manager.requestCode();
   clock = 31 * 60 * 1000;
 
-  assert.match((await manager.verifyCode('123456')).en, /Receive a code/);
+  assert.match((await failure(manager.verifyCode('123456'))).en, /Receive a code/);
   assert.equal(cloud.calls.filter((c) => c.method === 'verifyCode').length, 0);
 });
 
@@ -421,6 +495,37 @@ test('test the connection: one line per device', async () => {
   assert.equal(message.fr, 'Bedroom : local · Pure Hot+Cool Link : pas ajouté dans Gladys');
   assert.equal(message.de, 'Bedroom: lokal · Pure Hot+Cool Link: nicht in Gladys hinzugefügt');
   assert.equal(message.es, 'Bedroom: local · Pure Hot+Cool Link: no añadido en Gladys');
+});
+
+test('test the connection, not signed in: a failure that says how to sign in', async () => {
+  const { manager } = setup();
+  await manager.start(ACCOUNT_CONFIG);
+
+  const message = await failure(manager.testConnection());
+
+  assert.equal(
+    message.fr,
+    'Pas encore connecté : utilisez « Recevoir un code », puis « Valider le code ».',
+  );
+});
+
+test('test the connection: one device that does not answer makes it a failure', async () => {
+  const context = setup();
+  await signIn(context, LOCAL_CONFIG);
+  context.mqtt.clients[0].drop();
+  await flush();
+
+  const message = await failure(context.manager.testConnection());
+
+  assert.match(message.en, /^Bedroom: unreachable/);
+  assert.match(message.fr, /^Bedroom : injoignable/);
+});
+
+test('test the connection: an account with no supported device is a failure', async () => {
+  const context = setup({ devices: [ROBOT] });
+  await signIn(context);
+
+  assert.match((await failure(context.manager.testConnection())).en, /no supported Dyson/);
 });
 
 test('sign out: links closed, saved data deleted', async () => {

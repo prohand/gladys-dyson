@@ -13,6 +13,7 @@ import { DeviceLink, defaultMqttConnect } from './link.js';
 import { describeModel } from './models.js';
 import { readNumber } from './protocol.js';
 import { createTriggerTracker } from '../capabilities/triggers.js';
+import { fail } from '../capabilities/actions.js';
 import {
   FEATURES,
   buildDevice,
@@ -30,6 +31,41 @@ const logger = createLogger({ name: 'dyson' });
 // A code e-mailed by Dyson is valid for a short while only.
 const CHALLENGE_TTL_MS = 30 * 60 * 1000;
 
+const SIGN_IN_MESSAGES = {
+  tooManyAttempts: {
+    en: 'Dyson refused: too many attempts. Wait a few minutes, then ask for a new code.',
+    fr: 'Dyson a refusé : trop de tentatives. Attendez quelques minutes, puis demandez un nouveau code.',
+    de: 'Dyson hat abgelehnt: zu viele Versuche. Warte ein paar Minuten und fordere dann einen neuen Code an.',
+    es: 'Dyson ha rechazado: demasiados intentos. Espere unos minutos y solicite un código nuevo.',
+  },
+  cloudUnreachable: {
+    en: 'The Dyson cloud did not answer. Check the Internet connection of Gladys, then try again in a few minutes.',
+    fr: "Le cloud Dyson n'a pas répondu. Vérifiez la connexion Internet de Gladys, puis réessayez dans quelques minutes.",
+    de: 'Die Dyson-Cloud hat nicht geantwortet. Prüfe die Internetverbindung von Gladys und versuche es in ein paar Minuten erneut.',
+    es: 'La nube de Dyson no ha respondido. Compruebe la conexión a Internet de Gladys y vuelva a intentarlo dentro de unos minutos.',
+  },
+  codeNotSent: {
+    en: 'Dyson refused to send a code to this e-mail. Check the e-mail and the country of the account, save, then try again.',
+    fr: "Dyson a refusé d'envoyer un code à cet e-mail. Vérifiez l'e-mail et le pays du compte, enregistrez, puis réessayez.",
+    de: 'Dyson hat es abgelehnt, einen Code an diese E-Mail-Adresse zu senden. Prüfe die E-Mail-Adresse und das Land des Kontos, speichere und versuche es erneut.',
+    es: 'Dyson se ha negado a enviar un código a este correo electrónico. Compruebe el correo y el país de la cuenta, guarde y vuelva a intentarlo.',
+  },
+  noPendingCode: {
+    en: 'No code pending for this e-mail: use "Receive a code" first.',
+    fr: "Aucun code en attente pour cet e-mail : utilisez d'abord « Recevoir un code ».",
+    de: 'Für diese E-Mail-Adresse steht kein Code aus: Verwende zuerst „Code erhalten“.',
+    es: 'No hay ningún código pendiente para este correo electrónico: use primero «Recibir un código».',
+  },
+  // Instead of the core's "fields.code: required": the field is not declared
+  // required in the manifest, so the empty one reaches this text.
+  noCodeTyped: {
+    en: 'Type the code from the Dyson e-mail in "Code received by e-mail", then run "Validate the code" again.',
+    fr: "Saisissez le code de l'e-mail de Dyson dans « Code reçu par e-mail », puis relancez « Valider le code ».",
+    de: 'Gib den Code aus der E-Mail von Dyson unter „Per E-Mail erhaltener Code“ ein und führe „Code bestätigen“ erneut aus.',
+    es: 'Introduzca el código del correo de Dyson en «Código recibido por correo electrónico» y vuelva a ejecutar «Validar el código».',
+  },
+};
+
 /**
  * What to tell the user when Dyson turns the code down.
  * @param {DysonCloudError} err
@@ -38,12 +74,7 @@ const CHALLENGE_TTL_MS = 30 * 60 * 1000;
  */
 function refusedSignInMessage(err, password) {
   if (err.status === 429) {
-    return {
-      en: 'Dyson refused: too many attempts. Wait a few minutes, then ask for a new code.',
-      fr: 'Dyson a refusé : trop de tentatives. Attendez quelques minutes, puis demandez un nouveau code.',
-      de: 'Dyson hat abgelehnt: zu viele Versuche. Warte ein paar Minuten und fordere dann einen neuen Code an.',
-      es: 'Dyson ha rechazado: demasiados intentos. Espere unos minutos y solicite un código nuevo.',
-    };
+    return SIGN_IN_MESSAGES.tooManyAttempts;
   }
   if (!err.status) {
     return {
@@ -547,9 +578,21 @@ export function createDysonManager({
     async requestCode() {
       await load();
       if (!config.email) {
-        return STATUS_MESSAGES.noAccount;
+        fail(STATUS_MESSAGES.noAccount);
       }
-      const challengeId = await cloud.requestCode(config.email, config.culture);
+      let challengeId;
+      try {
+        challengeId = await cloud.requestCode(config.email, config.culture);
+      } catch (err) {
+        if (!(err instanceof DysonCloudError)) {
+          throw err;
+        }
+        logger.warn(`No code sent: ${err.message}`);
+        if (err.code === 'unreachable') {
+          fail(SIGN_IN_MESSAGES.cloudUnreachable);
+        }
+        fail(err.status === 429 ? SIGN_IN_MESSAGES.tooManyAttempts : SIGN_IN_MESSAGES.codeNotSent);
+      }
       account.email = config.email;
       account.challengeId = challengeId;
       account.challengeAt = now();
@@ -572,15 +615,13 @@ export function createDysonManager({
         account.email !== config.email ||
         now() - (account.challengeAt ?? 0) > CHALLENGE_TTL_MS
       ) {
-        return {
-          en: 'No code pending for this e-mail: use "Receive a code" first.',
-          fr: "Aucun code en attente pour cet e-mail : utilisez d'abord « Recevoir un code ».",
-          de: 'Für diese E-Mail-Adresse steht kein Code aus: Verwende zuerst „Code erhalten“.',
-          es: 'No hay ningún código pendiente para este correo electrónico: use primero «Recibir un código».',
-        };
+        fail(SIGN_IN_MESSAGES.noPendingCode);
+      }
+      if (!otpCode) {
+        fail(SIGN_IN_MESSAGES.noCodeTyped);
       }
       if (!config.password) {
-        return STATUS_MESSAGES.noAccount;
+        fail(STATUS_MESSAGES.noAccount);
       }
 
       let token;
@@ -592,13 +633,17 @@ export function createDysonManager({
           otpCode,
         });
       } catch (err) {
-        if (err instanceof DysonCloudError && err.code !== 'unreachable') {
-          // The message only holds the HTTP status and the path: the one line
-          // that tells a support thread what Dyson answered.
-          logger.warn(`Sign-in refused: ${err.message}`);
-          return refusedSignInMessage(err, config.password);
+        if (!(err instanceof DysonCloudError)) {
+          throw err;
         }
-        throw err;
+        if (err.code === 'unreachable') {
+          logger.warn(`Sign-in not answered: ${err.message}`);
+          fail(SIGN_IN_MESSAGES.cloudUnreachable);
+        }
+        // The message only holds the HTTP status and the path: the one line
+        // that tells a support thread what Dyson answered.
+        logger.warn(`Sign-in refused: ${err.message}`);
+        fail(refusedSignInMessage(err, config.password));
       }
 
       account.token = token;
@@ -635,29 +680,33 @@ export function createDysonManager({
       };
     },
 
-    /** Action "Test the connection": one line per device. */
+    /**
+     * Action "Test the connection": one line per device. Not signed in, no
+     * supported device, or one device that does not answer: the test failed.
+     */
     async testConnection() {
       await load();
       if (!account.token) {
-        return account.tokenRejected ? STATUS_MESSAGES.tokenRejected : STATUS_MESSAGES.noToken;
+        fail(account.tokenRejected ? STATUS_MESSAGES.tokenRejected : STATUS_MESSAGES.noToken);
       }
       await refreshDevices();
       await reportStatus();
       if (!account.token) {
-        return STATUS_MESSAGES.tokenRejected;
+        fail(STATUS_MESSAGES.tokenRejected);
       }
       await syncLinks();
 
       const devices = supportedDevices();
       if (devices.length === 0) {
-        return {
+        fail({
           en: 'Signed in, but the account has no supported Dyson fan or purifier.',
           fr: 'Connecté, mais le compte ne contient aucun ventilateur ou purificateur Dyson pris en charge.',
           de: 'Angemeldet, aber das Konto enthält keinen unterstützten Dyson-Ventilator oder -Luftreiniger.',
           es: 'Sesión iniciada, pero la cuenta no contiene ningún ventilador o purificador Dyson compatible.',
-        };
+        });
       }
       const lines = { en: [], fr: [], de: [], es: [] };
+      let silent = false;
       for (const { dysonDevice, model } of devices) {
         const name = dysonDevice.name ?? model.name;
         const entry = links.get(dysonDevice.serial);
@@ -669,6 +718,7 @@ export function createDysonManager({
           continue;
         }
         const { transport, degraded } = entry.link.status;
+        silent ||= transport === 'unreachable';
         const label = {
           local: { en: 'local', fr: 'local', de: 'lokal', es: 'local' },
           cloud: { en: 'Dyson cloud', fr: 'cloud Dyson', de: 'Dyson-Cloud', es: 'nube de Dyson' },
@@ -686,9 +736,13 @@ export function createDysonManager({
         lines.de.push(`${name}: ${label.de}${degraded ? ` (Ersatzweg). ${message.de}` : ''}`);
         lines.es.push(`${name}: ${label.es}${degraded ? ` (respaldo). ${message.es}` : ''}`);
       }
-      return Object.fromEntries(
+      const message = Object.fromEntries(
         Object.entries(lines).map(([language, entries]) => [language, entries.join(' · ')]),
       );
+      if (silent) {
+        fail(message);
+      }
+      return message;
     },
 
     /** Gladys asks for the device list (Discover tab). */
