@@ -10,6 +10,10 @@ becomes the notes of the version's GitHub Release.
 
 ## [Unreleased]
 
+## [1.9.2] - 2026-12-22
+
+- Maintenance release, no functional change.
+
 ## [1.9.1] - 2026-11-30
 
 ### Fixed
@@ -300,7 +304,8 @@ Devices added before: click "Update" in the Discover tab.
   pull requests), UI-driven Release workflow, multi-arch image build, GitHub
   Release per version, Dependabot.
 
-[Unreleased]: https://github.com/prohand/gladys-dyson/compare/v1.9.1...HEAD
+[Unreleased]: https://github.com/prohand/gladys-dyson/compare/v1.9.2...HEAD
+[1.9.2]: https://github.com/prohand/gladys-dyson/compare/v1.9.1...v1.9.2
 [1.9.1]: https://github.com/prohand/gladys-dyson/compare/v1.9.0...v1.9.1
 [1.9.0]: https://github.com/prohand/gladys-dyson/compare/v1.8.4...v1.9.0
 [1.8.4]: https://github.com/prohand/gladys-dyson/compare/v1.8.3...v1.8.4
